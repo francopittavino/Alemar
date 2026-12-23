@@ -7,7 +7,7 @@ Panel a la derecha de todas las pantallas. El vendedor le escribe en lenguaje na
 - **Herramientas** (`src/main/asistente/herramientas.ts`), con entradas validadas con Zod:
   - Lectura: `buscar_productos`, `buscar_clientes`, `ver_cliente`, `listar_presupuestos`, `ver_operacion`, `resumen_ventas`.
   - Escritura: `crear_cliente`, `agregar_vehiculo`, `crear_presupuesto`, `aumentar_precios` (por categoría, marca o proveedor). **Se ejecutan directamente, sin confirmación** (pedido del usuario, 2026-12-23). El código de confirmación sigue en las herramientas (`confirmar`), pero el proceso principal siempre responde que sí. Para volver a pedir confirmación, alcanza con cambiar ese callback en `src/main/index.ts`.
-- Cuando crea un presupuesto, en la charla aparece una tarjeta con los ítems, los precios (contado, lista y cuotas) y los botones Abrir, WhatsApp e Imagen. El modelo responde solo una línea («Listo, presupuesto N° X»).
+- Cuando crea un presupuesto, en la charla aparece un botón «Abrir presupuesto N° X» que muestra el detalle (con WhatsApp, imagen, PDF y Pasar a venta). El modelo responde solo una línea («Listo, presupuesto N° X»).
 - Respuestas: `effort: low`, `max_tokens: 8000`, y el prompt pide 1 a 3 líneas, sin explicar los pasos. En la charla quedan solo las respuestas: los pasos se ven mientras trabaja y después se ocultan.
 - Los precios los calcula siempre el sistema (`src/main/negocio/`), nunca el modelo: contado, lista = contado + 25 % redondeado a $1000, y cuota = lista / 6.
 - Las **reglas del negocio** (Amarok, Alaskan = Frontier, combos de estribos y enganches, etc.) están en la configuración `asistente.reglas` y entran en el prompt.

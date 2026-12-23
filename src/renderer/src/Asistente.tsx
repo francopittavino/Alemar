@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { OperacionCompleta } from '../../preload'
-import { mensajeError, pesos } from './comun'
+import { mensajeError } from './comun'
 
 type Linea =
   | { tipo: 'usuario'; texto: string }
@@ -200,69 +200,18 @@ export function Asistente({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir
   )
 }
 
-/** Presupuesto (o venta) que armó el asistente, a la vista en la charla. */
+/** Presupuesto que armó el asistente: un botón para abrirlo. */
 function TarjetaOperacion({ id, onAbrir }: { id: number; onAbrir: (id: number) => void }): React.JSX.Element {
   const [o, setO] = useState<OperacionCompleta | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    window.api.ops.obtener(id).then(setO, (e) => setAviso(mensajeError(e)))
+    window.api.ops.obtener(id).then(setO, (e) => setError(mensajeError(e)))
   }, [id])
-  if (!o) return <div className="tarjeta-op">{aviso ?? 'Cargando…'}</div>
-  const t = o.totales
-  const hacer = async (fn: () => Promise<unknown>, ok: string): Promise<void> => {
-    try {
-      await fn()
-      setAviso(ok)
-    } catch (e) {
-      setAviso(mensajeError(e))
-    }
-  }
+  if (error) return <div className="burbuja error">{error}</div>
   return (
-    <div className="tarjeta-op">
-      <div className="cab">
-        <b>
-          {o.tipo === 'presupuesto' ? 'Presupuesto' : 'Venta'} N° {o.numero}
-        </b>
-        <span className="m">{[o.nombre, o.vehiculo].filter(Boolean).join(' · ')}</span>
-      </div>
-      <ul>
-        {t.items.map((i, k) => (
-          <li key={k}>
-            <span>
-              {!t.sumar && <b>{k + 1}. </b>}
-              {i.cantidad !== 1 ? `${i.cantidad} × ` : ''}
-              {i.descripcion}
-            </span>
-            <span className="precios">
-              <b>{pesos(i.contado_total)}</b>
-              <small>
-                lista {pesos(i.lista_total)} · {t.cuotas}×{pesos(i.cuota)}
-              </small>
-            </span>
-          </li>
-        ))}
-      </ul>
-      {t.sumar && t.items.length > 1 && (
-        <div className="total">
-          Total contado <b>{pesos(t.total_contado)}</b>
-          <small>
-            {' '}
-            · lista {pesos(t.total_lista)} · {t.cuotas}×{pesos(t.cuota)}
-          </small>
-        </div>
-      )}
-      <div className="acciones">
-        <button className="btn chico principal" onClick={() => onAbrir(o.id)}>
-          Abrir
-        </button>
-        <button className="btn chico" onClick={() => hacer(() => window.api.ops.copiarWhatsapp(o.id), 'Texto copiado.')}>
-          WhatsApp
-        </button>
-        <button className="btn chico" onClick={() => hacer(() => window.api.ops.copiarImagen(o.id), 'Imagen copiada: pegala con Ctrl+V.')}>
-          Imagen
-        </button>
-      </div>
-      {aviso && <div className="m">{aviso}</div>}
-    </div>
+    <button className="tarjeta-op" onClick={() => onAbrir(id)} disabled={!o}>
+      <b>Abrir {o?.tipo === 'venta' ? 'venta' : 'presupuesto'}{o ? ` N° ${o.numero}` : ''}</b>
+      {o && <span className="m">{[o.nombre, o.vehiculo].filter(Boolean).join(' · ')}</span>}
+    </button>
   )
 }
