@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ClienteBuscado, DatosOperacion, MedioPago, ProductoBuscado, Totales } from '../../preload'
+import type { ClienteBuscado, DatosOperacion, MedioPago, ProductoBuscado, ProveedorBuscado, Totales } from '../../preload'
 import { Aviso, mensajeError, numeroDe, pesos } from './comun'
 
 type Tipo = DatosOperacion['tipo']
@@ -21,7 +21,8 @@ const vacia = (tipo: Tipo): DatosOperacion => ({
   son_opciones: tipo === 'presupuesto',
   nota: null,
   items: [],
-  pagos: []
+  pagos: [],
+  ...(tipo === 'compra' ? { proveedor_id: null, comprobante: null, con_iva: true, actualizar_costos: true } : {})
 })
 
 const claveBorrador = (tipo: Tipo): string => `alemar:borrador:${tipo}`
@@ -59,6 +60,7 @@ export function Editor({
   // Mientras el usuario no toque el importe, el pago único sigue al total.
   const [pagoAuto, setPagoAuto] = useState(!inicial?.id)
   const esNueva = !d.id
+  const compra = tipo === 'compra'
 
   useEffect(() => {
     window.api.ops.medios().then(setMedios)
@@ -86,7 +88,7 @@ export function Editor({
   // Borrador automático de lo nuevo.
   useEffect(() => {
     if (!esNueva || d.presupuesto_id) return
-    if (d.items.length || d.cliente_id || d.nombre || d.vehiculo || d.titulo || d.nota) localStorage.setItem(claveBorrador(tipo), JSON.stringify(d))
+    if (d.items.length || d.cliente_id || d.proveedor_id || d.comprobante || d.nombre || d.vehiculo || d.titulo || d.nota) localStorage.setItem(claveBorrador(tipo), JSON.stringify(d))
     else localStorage.removeItem(claveBorrador(tipo))
   }, [d, esNueva, tipo])
 
@@ -104,9 +106,9 @@ export function Editor({
   const agregarProducto = (p: ProductoBuscado): void => {
     setD((x) => {
       const ya = x.items.findIndex((i) => i.producto_id === p.id)
-      // En una venta, repetir el producto suma cantidad; en un presupuesto puede ser otra opción igual.
-      if (ya >= 0 && x.tipo === 'venta') return { ...x, items: x.items.map((it, k) => (k === ya ? { ...it, cantidad: it.cantidad + 1 } : it)) }
-      return { ...x, items: [...x.items, { producto_id: p.id, codigo: p.codigo, descripcion: p.nombre, cantidad: 1, precio_contado: p.contado ?? 0 }] }
+      // En una venta o compra, repetir el producto suma cantidad; en un presupuesto puede ser otra opción igual.
+      if (ya >= 0 && x.tipo !== 'presupuesto') return { ...x, items: x.items.map((it, k) => (k === ya ? { ...it, cantidad: it.cantidad + 1 } : it)) }
+      return { ...x, items: [...x.items, { producto_id: p.id, codigo: p.codigo, descripcion: p.nombre, cantidad: 1, precio_contado: (x.tipo === 'compra' ? p.costo : p.contado) ?? 0 }] }
     })
   }
 
@@ -134,13 +136,9 @@ export function Editor({
   const pagado = d.pagos.reduce((s, p) => s + (p.importe || 0), 0)
   const neto = d.pagos.reduce((s, p) => s + (p.importe || 0) / (1 + (medios.find((m) => m.id === p.medio_id)?.recargo ?? 0) / 100), 0)
   const diferencia = totales ? Math.round((totales.total - pagado) * 100) / 100 : 0
-  const titulo = d.id
-    ? `${tipo === 'venta' ? 'Editar venta' : 'Editar presupuesto'}`
-    : d.presupuesto_id
-      ? 'Pasar presupuesto a venta'
-      : tipo === 'venta'
-        ? 'Nueva venta'
-        : 'Nuevo presupuesto'
+  const nombreTipo = { venta: 'venta', presupuesto: 'presupuesto', compra: 'compra' }[tipo]
+  const titulo = d.id ? `Editar ${nombreTipo}` : d.presupuesto_id ? 'Pasar presupuesto a venta' : `${tipo === 'presupuesto' ? 'Nuevo' : 'Nueva'} ${nombreTipo}`
+  const netoCompra = totales ? totales.items.reduce((s, i) => s + i.precio_contado * i.cantidad, 0) * (1 - (d.descuento || 0) / 100) : 0
   const bajoCosto = totales?.items.some((i) => i.bajo_costo)
 
   return (
@@ -153,7 +151,7 @@ export function Editor({
           </button>
         )}
         <button className="btn principal" onClick={guardar} disabled={guardando || !d.items.length}>
-          {guardando ? 'Guardando…' : tipo === 'venta' ? 'Guardar venta' : 'Guardar presupuesto'}
+          {guardando ? 'Guardando…' : `Guardar ${nombreTipo}`}
         </button>
       </div>
       {error && <Aviso tipo="error">{error}</Aviso>}
@@ -163,10 +161,12 @@ export function Editor({
 
       <div className="editor-cuerpo">
         <section className="editor-items">
-          <Buscador onElegir={agregarProducto} />
+          <Buscador onElegir={agregarProducto} paraComprar={compra} />
           {d.items.length === 0 ? (
             <div className="vacio">
-              Buscá productos por nombre, código, marca o vehículo (por ejemplo “tapa hilux”) y tocá Enter para agregarlos.
+              {compra
+                ? 'Buscá los productos de la factura del proveedor (por código o nombre) y cargá el costo unitario sin IVA.'
+                : 'Buscá productos por nombre, código, marca o vehículo (por ejemplo “tapa hilux”) y tocá Enter para agregarlos.'}
             </div>
           ) : (
             <table className="tabla items">
@@ -174,8 +174,10 @@ export function Editor({
                 <tr>
                   <th>Producto</th>
                   <th className="num">Cant.</th>
-                  <th className="num">Contado c/u</th>
-                  {tipo === 'presupuesto' ? (
+                  <th className="num">{compra ? 'Costo c/u sin IVA' : 'Contado c/u'}</th>
+                  {compra ? (
+                    <th className="num">{d.con_iva ? 'Con IVA c/u' : ''}</th>
+                  ) : tipo === 'presupuesto' ? (
                     <>
                       <th className="num">Lista</th>
                       <th className="num">{totales?.cuotas ?? 6} cuotas de</th>
@@ -203,6 +205,12 @@ export function Editor({
                         <div className="m">
                           {it.codigo ?? (it.producto_id ? '' : 'Escrito a mano')}
                           {c?.bajo_costo && <span className="etiqueta mal">bajo costo</span>}
+                          {compra && c?.costo != null && Math.abs(c.costo - it.precio_contado) > 0.5 && (
+                            <span className={`etiqueta ${it.precio_contado > c.costo ? 'mal' : ''}`}>
+                              antes {pesos(c.costo)} ({it.precio_contado > c.costo ? '+' : ''}
+                              {Math.round((it.precio_contado / c.costo - 1) * 1000) / 10}%)
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="num">
@@ -215,13 +223,15 @@ export function Editor({
                       </td>
                       <td className="num">
                         <CampoNumero
-                          aria-label={`Precio contado del renglón ${i + 1}`}
+                          aria-label={`${compra ? 'Costo' : 'Precio contado'} del renglón ${i + 1}`}
                           className="celda media"
                           valor={it.precio_contado}
                           onCambio={(n) => setItem(i, { precio_contado: n ?? 0 })}
                         />
                       </td>
-                      {tipo === 'presupuesto' ? (
+                      {compra ? (
+                        <td className="num m">{d.con_iva ? pesos(c?.unitario) : ''}</td>
+                      ) : tipo === 'presupuesto' ? (
                         <>
                           <td className="num">{pesos(c?.lista_total)}</td>
                           <td className="num">{pesos(c?.cuota)}</td>
@@ -281,8 +291,16 @@ export function Editor({
                       </b>
                     </div>
                   )}
+                  {compra && d.con_iva && (
+                    <div>
+                      <small>Neto sin IVA · IVA</small>
+                      <b>
+                        {pesos(netoCompra)} + {pesos(totales.total - netoCompra)}
+                      </b>
+                    </div>
+                  )}
                   <div className="destacado">
-                    <small>Total {d.modo_precio === 'lista' ? '(precio de lista)' : 'contado'}</small>
+                    <small>Total {compra ? (d.con_iva ? 'con IVA' : '') : d.modo_precio === 'lista' ? '(precio de lista)' : 'contado'}</small>
                     <b>{pesos(totales.total)}</b>
                   </div>
                 </>
@@ -292,6 +310,22 @@ export function Editor({
         </section>
 
         <aside className="editor-datos">
+          {compra ? (
+            <>
+              <SelectorProveedor proveedorId={d.proveedor_id ?? null} onProveedor={(id) => set({ proveedor_id: id })} />
+              <label>
+                N° de factura o remito
+                <input value={d.comprobante ?? ''} placeholder="Ej: A-0003-00012345" onChange={(e) => set({ comprobante: e.target.value })} />
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={!!d.con_iva} onChange={(e) => set({ con_iva: e.target.checked })} /> Sumar IVA a los costos (factura A)
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={!!d.actualizar_costos} onChange={(e) => set({ actualizar_costos: e.target.checked })} /> Actualizar el costo de los productos
+              </label>
+              {d.actualizar_costos && <div className="m">Los precios se recalculan con el costo nuevo; los de precio fijo suben o bajan en la misma proporción.</div>}
+            </>
+          ) : (
           <SelectorCliente
             clienteId={d.cliente_id}
             cliente={clienteSel}
@@ -302,6 +336,8 @@ export function Editor({
             }}
             onNombre={(n) => set({ cliente_id: null, nombre: n })}
           />
+          )}
+          {!compra && (
           <label>
             Vehículo
             <input
@@ -316,6 +352,7 @@ export function Editor({
               ))}
             </datalist>
           </label>
+          )}
           {tipo === 'presupuesto' && (
             <>
               <label>
@@ -353,9 +390,9 @@ export function Editor({
             <textarea rows={2} value={d.nota ?? ''} onChange={(e) => set({ nota: e.target.value })} />
           </label>
 
-          {tipo === 'venta' && (
+          {tipo !== 'presupuesto' && (
             <div className="pagos">
-              <h3>Pagos</h3>
+              <h3>{compra ? 'Lo que le pagaste' : 'Pagos'}</h3>
               {d.pagos.map((p, i) => (
                 <div key={i} className="pago">
                   <select
@@ -400,14 +437,16 @@ export function Editor({
               </button>
               {totales && d.items.length > 0 && (
                 <div className="m saldo-pago">
-                  {Math.abs(neto - pagado) > 1 && <div>Te quedan {pesos(neto)} después de las comisiones.</div>}
-                  {diferencia > 0.5 && (
+                  {!compra && Math.abs(neto - pagado) > 1 && <div>Te quedan {pesos(neto)} después de las comisiones.</div>}
+                  {compra && diferencia > 0.5 && <div className="alerta">Queda en la cuenta del proveedor: {pesos(diferencia)}.</div>}
+                  {compra && diferencia < -0.5 && <div className="alerta">Pagaste de más: {pesos(-diferencia)} quedan a favor.</div>}
+                  {!compra && diferencia > 0.5 && (
                     <div className={d.cliente_id ? 'alerta' : 'mal'}>
                       Falta cobrar {pesos(diferencia)}
                       {d.cliente_id ? ': queda en la cuenta del cliente.' : '. Para dejarlo en cuenta elegí un cliente cargado.'}
                     </div>
                   )}
-                  {diferencia < -0.5 && <div className="alerta">Pagos de más: {pesos(-diferencia)}{d.cliente_id ? ' (quedan a favor del cliente)' : ''}.</div>}
+                  {!compra && diferencia < -0.5 && <div className="alerta">Pagos de más: {pesos(-diferencia)}{d.cliente_id ? ' (quedan a favor del cliente)' : ''}.</div>}
                 </div>
               )}
             </div>
@@ -449,7 +488,7 @@ function CampoNumero({
   )
 }
 
-function Buscador({ onElegir }: { onElegir: (p: ProductoBuscado) => void }): React.JSX.Element {
+function Buscador({ onElegir, paraComprar }: { onElegir: (p: ProductoBuscado) => void; paraComprar: boolean }): React.JSX.Element {
   const [q, setQ] = useState('')
   const [res, setRes] = useState<ProductoBuscado[]>([])
   const [sel, setSel] = useState(0)
@@ -459,7 +498,7 @@ function Buscador({ onElegir }: { onElegir: (p: ProductoBuscado) => void }): Rea
   useEffect(() => {
     let vigente = true
     const t = setTimeout(() => {
-      window.api.ops.buscarProductos(q).then((r) => {
+      window.api.ops.buscarProductos(q, paraComprar).then((r) => {
         if (!vigente) return
         setRes(r)
         setSel(0)
@@ -469,7 +508,7 @@ function Buscador({ onElegir }: { onElegir: (p: ProductoBuscado) => void }): Rea
       vigente = false
       clearTimeout(t)
     }
-  }, [q])
+  }, [q, paraComprar])
 
   const elegir = (p: ProductoBuscado | undefined): void => {
     if (!p) return
@@ -520,7 +559,7 @@ function Buscador({ onElegir }: { onElegir: (p: ProductoBuscado) => void }): Rea
                 <div className="m">{[p.codigo, p.marca, p.categoria].filter(Boolean).join(' · ')}</div>
               </div>
               <div className="num">
-                <b>{pesos(p.contado)}</b>
+                <b>{paraComprar ? (p.costo != null ? `costo ${pesos(p.costo)}` : 'sin costo') : pesos(p.contado)}</b>
                 <div className={`m ${p.stock != null && p.stock <= 0 ? 'mal' : ''}`}>
                   {p.stock == null ? 'stock sin contar' : `stock ${p.stock}`}
                 </div>
@@ -671,3 +710,92 @@ function SelectorCliente({
   )
 }
 
+
+function SelectorProveedor({ proveedorId, onProveedor }: { proveedorId: number | null; onProveedor: (id: number | null) => void }): React.JSX.Element {
+  const [q, setQ] = useState('')
+  const [res, setRes] = useState<ProveedorBuscado[]>([])
+  const [elegido, setElegido] = useState<ProveedorBuscado | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!proveedorId) return setElegido(null)
+    if (elegido?.id === proveedorId) return
+    window.api.ops.buscarProveedores('').then((ps) => setElegido(ps.find((p) => p.id === proveedorId) ?? null))
+  }, [proveedorId, elegido?.id])
+
+  useEffect(() => {
+    let vigente = true
+    const t = setTimeout(() => window.api.ops.buscarProveedores(q).then((r) => vigente && setRes(r)), 120)
+    return () => {
+      vigente = false
+      clearTimeout(t)
+    }
+  }, [q])
+
+  if (proveedorId && elegido) {
+    return (
+      <div className="cliente-elegido">
+        <div>
+          <small className="m">Proveedor</small>
+          <b>{elegido.nombre}</b>
+          <div className="m">
+            {[elegido.cuit, elegido.telefono].filter(Boolean).join(' · ')}
+            {Math.abs(elegido.saldo) > 0.5 && (
+              <span className={elegido.saldo > 0 ? 'mal' : 'bien'}> · {elegido.saldo > 0 ? `le debés ${pesos(elegido.saldo)}` : `a favor ${pesos(-elegido.saldo)}`}</span>
+            )}
+          </div>
+        </div>
+        <button className="btn chico" onClick={() => onProveedor(null)}>
+          Cambiar
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="selector-cliente">
+      <label>
+        Proveedor
+        <input type="search" value={q} placeholder="Buscar proveedor…" onChange={(e) => setQ(e.target.value)} />
+      </label>
+      <ul className="sugerencias quieta">
+        {res.map((p) => (
+          <li key={p.id}>
+            <button
+              className="enlace"
+              onClick={() => {
+                setElegido(p)
+                onProveedor(p.id)
+                setQ('')
+              }}
+            >
+              {p.nombre}
+            </button>
+            {Math.abs(p.saldo) > 0.5 && <div className="m">{p.saldo > 0 ? `Le debés ${pesos(p.saldo)}` : `A favor ${pesos(-p.saldo)}`}</div>}
+          </li>
+        ))}
+        {q.trim() && !res.some((p) => p.nombre.toLowerCase() === q.trim().toLowerCase()) && (
+          <li>
+            <button
+              className="enlace"
+              onClick={async () => {
+                try {
+                  const id = await window.api.productos.crearProveedor(q)
+                  setElegido(null)
+                  onProveedor(id)
+                  setQ('')
+                } catch (e) {
+                  setError(mensajeError(e))
+                }
+              }}
+            >
+              + Cargar “{q.trim()}” como proveedor nuevo
+            </button>
+          </li>
+        )}
+        {!q.trim() && !res.length && <li className="m">Todavía no hay proveedores: escribí el nombre para cargarlo.</li>}
+      </ul>
+      {error && <span className="mal">{error}</span>}
+    </div>
+  )
+}

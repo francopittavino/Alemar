@@ -1,4 +1,4 @@
-# Ventas y presupuestos
+# Ventas, presupuestos y compras
 
 Las dos usan el mismo editor (`src/renderer/src/Editor.tsx`) y la misma lógica (`src/main/negocio/operaciones.ts`).
 Las dos se guardan en `operaciones`, con `tipo` igual a `venta` o `presupuesto` y numeración correlativa por tipo.
@@ -45,6 +45,26 @@ Las dos se guardan en `operaciones`, con `tipo` igual a `venta` o `presupuesto` 
   - «Copiar imagen» la deja en el portapapeles para pegarla en WhatsApp.
 - **Leyendas:** el presupuesto dice «Válido por N días» (Ajustes → precios → validezPresupuesto). La venta dice «Documento no válido como factura».
 
+## Compras
+
+Usan el mismo editor y la misma lista, con `tipo` igual a `compra`.
+
+- **Proveedor:** es obligatorio. Se busca uno cargado (con lo que le debés) o se carga uno nuevo en el momento.
+- **Factura o remito:** se anota el N° de factura o remito del proveedor (`comprobante_proveedor`), y se puede buscar por ese número.
+- **Costos:** el buscador muestra el costo actual y no ofrece combos, porque los combos no se compran.
+  - Cada renglón lleva el **costo unitario sin IVA** (en `precio_contado`) y tiene que ser mayor a 0.
+  - Si cambió respecto del costo de la ficha, se marca «antes $X (±%)».
+- **Sumar IVA a los costos (factura A):** el total suma el IVA de cada producto. Sin la marca, el total es la suma de los costos.
+- **Actualizar el costo de los productos:** al guardar, pasa el costo a la ficha del producto.
+  - El precio contado se recalcula con el margen.
+  - Si el producto tiene precio fijo, sube o baja en la misma proporción, redondeado como en Ajustes.
+  - El cambio queda en el historial de precios como «Compra N° X · proveedor».
+  - Anular la compra no deshace el cambio de costo.
+- **Pagos:** lo que no se paga queda en la cuenta del proveedor.
+  - Saldo del proveedor = saldo inicial + (compras − lo pagado en ellas) − pagos + ajustes.
+  - Los pagos de compras salen enteros de su cuenta (no hay comisión).
+- **Stock:** suma. Un producto «sin contar» empieza a contar desde 0 cuando se compra.
+
 ## Stock
 
 `stockActual` = stock inicial + compras y ajustes − ventas no anuladas.
@@ -55,6 +75,7 @@ Vender un combo descuenta sus componentes (`combo_items`). Los combos no tienen 
 
 - Vendido en el mes y en el día.
 - Cuánto deben los clientes (saldo inicial + ventas − pagos − cobros).
-- Lo cobrado en efectivo (neto de pagos en la cuenta Caja). Todavía no descuenta gastos ni retiros.
+- Cuánto les debés a los proveedores.
+- El efectivo: lo cobrado en la cuenta Caja menos lo que se pagó desde ahí en compras. Todavía no descuenta gastos ni retiros.
 - Presupuestos abiertos.
 - Productos con stock negativo o por debajo del mínimo.

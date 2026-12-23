@@ -43,21 +43,23 @@ export function App(): React.JSX.Element {
     setAbierta(null)
   }, [])
 
+  const seccionDe = (tipo: DatosOperacion['tipo']): Seccion => ({ venta: 'vender', presupuesto: 'presupuestos', compra: 'compras' })[tipo] as Seccion
+  const listaDe = (tipo: DatosOperacion['tipo']): Seccion => ({ venta: 'ventas', presupuesto: 'presupuestos', compra: 'compras' })[tipo] as Seccion
   const nuevo = (tipo: DatosOperacion['tipo']): void => {
-    setSeccion(tipo === 'venta' ? 'vender' : 'presupuestos')
+    setSeccion(seccionDe(tipo))
     setAbierta(null)
     setEditando({ tipo, datos: null, clave: Date.now() })
   }
   const editar = async (id: number, tipo: DatosOperacion['tipo'], pasarAVenta = false): Promise<void> => {
     const datos = await window.api.ops.paraEditar(id, pasarAVenta)
-    setSeccion(pasarAVenta || tipo === 'venta' ? 'vender' : 'presupuestos')
+    setSeccion(seccionDe(pasarAVenta ? 'venta' : tipo))
     setAbierta(null)
     setEditando({ tipo: pasarAVenta ? 'venta' : tipo, datos, clave: Date.now() })
   }
   // Al guardar se va a la lista y se abre el detalle (para mandarlo por WhatsApp o bajar el PDF).
   const listo = (id: number, tipo: DatosOperacion['tipo']): void => {
     setEditando(null)
-    setSeccion(tipo === 'venta' ? 'ventas' : 'presupuestos')
+    setSeccion(listaDe(tipo))
     setAbierta(id)
   }
 
@@ -70,10 +72,11 @@ export function App(): React.JSX.Element {
   }
 
   let contenido: React.JSX.Element
-  if (editando && (seccion === 'vender' || seccion === 'presupuestos'))
-    contenido = <Editor key={editando.clave} tipo={editando.tipo} inicial={editando.datos} onListo={listo} onCancelar={() => ir(editando.tipo === 'venta' ? 'ventas' : 'presupuestos')} />
+  if (editando && (seccion === 'vender' || seccion === 'presupuestos' || seccion === 'compras'))
+    contenido = <Editor key={editando.clave} tipo={editando.tipo} inicial={editando.datos} onListo={listo} onCancelar={() => ir(listaDe(editando.tipo))} />
   else if (seccion === 'vender') contenido = <Editor key="venta" tipo="venta" onListo={listo} />
   else if (seccion === 'presupuestos') contenido = <ListaOperaciones key="p" tipo="presupuesto" onNuevo={() => nuevo('presupuesto')} {...listaProps} />
+  else if (seccion === 'compras') contenido = <ListaOperaciones key="c" tipo="compra" onNuevo={() => nuevo('compra')} {...listaProps} />
   else if (seccion === 'ventas') contenido = <ListaOperaciones key="v" tipo="venta" onNuevo={() => nuevo('venta')} {...listaProps} />
   else if (seccion === 'inicio') contenido = <Inicio irA={ir} nuevo={nuevo} abrir={setAbierta} />
   else if (seccion === 'productos') contenido = <Productos />
@@ -156,13 +159,13 @@ function Inicio({
         </div>
         <div>
           <small>Debés a proveedores</small>
-          <b>{pesos(0)}</b>
-          <small>Se calcula cuando esté Compras</small>
+          <b>{pesos(r?.debes.total ?? 0)}</b>
+          <small>{r?.debes.proveedores === 1 ? '1 proveedor' : `${r?.debes.proveedores ?? 0} proveedores`}</small>
         </div>
         <div>
-          <small>Cobrado en efectivo</small>
+          <small>En efectivo</small>
           <b>{pesos(r?.efectivo ?? 0)}</b>
-          <small>Sin retiros ni gastos todavía</small>
+          <small>Ventas − compras en Caja</small>
         </div>
       </div>
       <div className="dos">

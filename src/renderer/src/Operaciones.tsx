@@ -16,7 +16,18 @@ const ESTADOS: Record<Tipo, [string, string][]> = {
     ['', 'Todas'],
     ['con_saldo', 'Con saldo pendiente'],
     ['anuladas', 'Anuladas']
+  ],
+  compra: [
+    ['', 'Todas'],
+    ['con_saldo', 'Con saldo a pagar'],
+    ['anuladas', 'Anuladas']
   ]
+}
+
+const NOMBRES: Record<Tipo, { titulo: string; nuevo: string; singular: string; plural: string; vacio: string }> = {
+  presupuesto: { titulo: 'Presupuestos', nuevo: 'Nuevo presupuesto', singular: 'presupuesto', plural: 'presupuestos', vacio: 'No hay presupuestos con estos filtros.' },
+  venta: { titulo: 'Ventas', nuevo: 'Nueva venta', singular: 'venta', plural: 'ventas', vacio: 'No hay ventas con estos filtros.' },
+  compra: { titulo: 'Compras', nuevo: 'Nueva compra', singular: 'compra', plural: 'compras', vacio: 'No hay compras con estos filtros.' }
 }
 
 export function ListaOperaciones({
@@ -51,16 +62,16 @@ export function ListaOperaciones({
   return (
     <>
       <div className="arriba">
-        <h1>{esPres ? 'Presupuestos' : 'Ventas'}</h1>
+        <h1>{NOMBRES[tipo].titulo}</h1>
         <button className="btn principal" onClick={onNuevo}>
-          {esPres ? 'Nuevo presupuesto' : 'Nueva venta'}
+          {NOMBRES[tipo].nuevo}
         </button>
       </div>
       <div className="filtros">
         <input
           type="search"
           aria-label="Buscar"
-          placeholder="Buscar por cliente, vehículo, producto o número…"
+          placeholder={tipo === 'compra' ? 'Buscar por proveedor, producto, factura o número…' : 'Buscar por cliente, vehículo, producto o número…'}
           value={f.texto}
           onChange={(e) => setF({ ...f, texto: e.target.value })}
         />
@@ -76,11 +87,11 @@ export function ListaOperaciones({
       {filas == null ? (
         <div className="vacio">Cargando…</div>
       ) : filas.length === 0 ? (
-        <div className="vacio">{esPres ? 'No hay presupuestos con estos filtros.' : 'No hay ventas con estos filtros.'}</div>
+        <div className="vacio">{NOMBRES[tipo].vacio}</div>
       ) : (
         <>
           <p className="m">
-            {filas.length} {esPres ? 'presupuestos' : 'ventas'}
+            {filas.length} {filas.length === 1 ? NOMBRES[tipo].singular : NOMBRES[tipo].plural}
             {!esPres && ` · ${pesos(total)}`}
           </p>
           <table className="tabla">
@@ -88,7 +99,7 @@ export function ListaOperaciones({
               <tr>
                 <th>Fecha</th>
                 <th className="num">N°</th>
-                <th>Cliente</th>
+                <th>{tipo === 'compra' ? 'Proveedor' : 'Cliente'}</th>
                 <th>Estado</th>
                 <th className="num">Total</th>
               </tr>
@@ -103,7 +114,11 @@ export function ListaOperaciones({
                       {o.nombre}
                       {o.vehiculo ? ` · ${o.vehiculo}` : ''}
                     </button>
-                    <div className="m resumen-items">{o.titulo ? `${o.titulo} — ` : ''}{o.resumen}</div>
+                    <div className="m resumen-items">
+                      {o.comprobante ? `Fact. ${o.comprobante} — ` : ''}
+                      {o.titulo ? `${o.titulo} — ` : ''}
+                      {o.resumen}
+                    </div>
                   </td>
                   <td>
                     <Estado o={o} tipo={tipo} />
@@ -132,7 +147,8 @@ export function ListaOperaciones({
 function Estado({ o, tipo }: { o: Pick<OperacionListada, 'anulada' | 'estado' | 'saldo'>; tipo: Tipo }): React.JSX.Element {
   if (o.anulada) return <span className="estado anulada">Anulada</span>
   if (tipo === 'presupuesto') return <span className={`estado ${o.estado}`}>{{ abierto: 'Abierto', vendido: 'Vendido', perdido: 'Perdido' }[o.estado ?? ''] ?? o.estado}</span>
-  return o.saldo > 0.5 ? <span className="estado debe">Debe {pesos(o.saldo)}</span> : <span className="estado pagada">Pagada</span>
+  if (o.saldo > 0.5) return <span className="estado debe">{tipo === 'compra' ? 'Le debés' : 'Debe'} {pesos(o.saldo)}</span>
+  return <span className="estado pagada">{o.saldo < -0.5 ? `A favor ${pesos(-o.saldo)}` : 'Pagada'}</span>
 }
 
 export function DetalleOperacion({
@@ -174,16 +190,17 @@ export function DetalleOperacion({
 
   if (!o) return <Modal titulo="Cargando…" onCerrar={onCerrar}>{aviso && <Aviso tipo="error">{aviso.texto}</Aviso>}</Modal>
   const esPres = o.tipo === 'presupuesto'
+  const compra = o.tipo === 'compra'
   const t = o.totales
 
   return (
     <Modal
-      titulo={`${esPres ? 'Presupuesto' : 'Venta'} N° ${o.numero}`}
+      titulo={`${{ presupuesto: 'Presupuesto', venta: 'Venta', compra: 'Compra' }[o.tipo]} N° ${o.numero}`}
       onCerrar={onCerrar}
       ancho={960}
       pie={
         <div className="acciones-detalle">
-          <div className="grupo">
+          <div className="grupo" style={compra ? { display: 'none' } : undefined}>
             <button className="btn" disabled={!!ocupado} onClick={() => hacer('wa', async () => (await window.api.ops.copiarWhatsapp(o.id), setAviso({ tipo: 'ok', texto: 'Texto copiado: pegalo en WhatsApp.' })))}>
               Copiar texto para WhatsApp
             </button>
@@ -214,7 +231,7 @@ export function DetalleOperacion({
             )}
             {confirmarAnular ? (
               <>
-                <span className="mal">{o.anulada ? '¿Recuperarla?' : esPres ? '¿Anular el presupuesto?' : '¿Anular la venta? Vuelve el stock y se borra de la caja.'}</span>
+                <span className="mal">{o.anulada ? '¿Recuperarla?' : esPres ? '¿Anular el presupuesto?' : compra ? '¿Anular la compra? Se descuenta el stock (los costos actualizados quedan).' : '¿Anular la venta? Vuelve el stock y se borra de la caja.'}</span>
                 <button
                   className="btn"
                   onClick={() =>
@@ -276,13 +293,19 @@ export function DetalleOperacion({
           <b className="quien">{o.nombre}</b>
           <div className="m">{[o.vehiculo, o.telefono].filter(Boolean).join(' · ')}</div>
           {o.titulo && <div>{o.titulo}</div>}
+          {compra && (
+            <div className="m">
+              {o.comprobante ? `Factura/remito ${o.comprobante}` : 'Sin N° de comprobante'} · {o.con_iva ? 'costos + IVA' : 'sin IVA'}
+              {o.costos_actualizados > 0 && ` · actualizó el costo de ${o.costos_actualizados} producto${o.costos_actualizados === 1 ? '' : 's'}`}
+            </div>
+          )}
         </div>
         <div className="num">
           <div>{fecha(o.fecha)}</div>
           {esPres ? (
             <Estado o={{ anulada: o.anulada, estado: o.estado, saldo: 0 }} tipo="presupuesto" />
           ) : (
-            <Estado o={{ anulada: o.anulada, estado: null, saldo: o.saldo }} tipo="venta" />
+            <Estado o={{ anulada: o.anulada, estado: null, saldo: o.saldo }} tipo={o.tipo} />
           )}
           {o.venta && (
             <div>
@@ -314,7 +337,7 @@ export function DetalleOperacion({
             ) : (
               <>
                 <th className="num">Cant.</th>
-                <th className="num">Precio</th>
+                <th className="num">{compra ? (o.con_iva ? 'Costo + IVA' : 'Costo') : 'Precio'}</th>
                 <th className="num">Importe</th>
               </>
             )}
@@ -369,15 +392,15 @@ export function DetalleOperacion({
               </div>
             )}
             <div className="grande">
-              Total {o.modo_precio === 'lista' ? '(lista)' : 'contado'} <b>{pesos(t.total)}</b>
+              Total {compra ? (o.con_iva ? 'con IVA' : '') : o.modo_precio === 'lista' ? '(lista)' : 'contado'} <b>{pesos(t.total)}</b>
             </div>
             {o.pagos.map((p, k) => (
               <div key={k}>
                 {p.medio}: {pesos(p.importe)}
-                {Math.abs(p.neto - p.importe) > 1 && <span className="m"> (te quedan {pesos(p.neto)})</span>}
+                {!compra && Math.abs(p.neto - p.importe) > 1 && <span className="m"> (te quedan {pesos(p.neto)})</span>}
               </div>
             ))}
-            {o.saldo > 0.5 && <div className="mal fuerte">Saldo pendiente {pesos(o.saldo)}</div>}
+            {o.saldo > 0.5 && <div className="mal fuerte">{compra ? 'Le debés' : 'Saldo pendiente'} {pesos(o.saldo)}</div>}
           </>
         )}
         {o.descuento > 0 && esPres && <div className="m">Incluye {o.descuento}% de descuento.</div>}

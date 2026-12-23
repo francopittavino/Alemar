@@ -204,9 +204,11 @@ export function historialPrecios(db: DatabaseSync, productoId: number): {
 }[] {
   return db
     .prepare(
-      `SELECT h.fecha, COALESCE(i.archivo, CASE i.tipo WHEN 'aumento' THEN 'Aumento en masa' END, 'Cambio a mano') AS origen,
+      `SELECT h.fecha, COALESCE(i.archivo, CASE i.tipo WHEN 'aumento' THEN 'Aumento en masa' END,
+                       'Compra N° ' || o.numero || COALESCE(' · ' || o.nombre, ''), 'Cambio a mano') AS origen,
               h.costo_antes, h.costo_despues, h.contado_antes, h.contado_despues
        FROM cambios_precio h LEFT JOIN importaciones i ON i.id = h.importacion_id
+       LEFT JOIN operaciones o ON o.id = h.operacion_id
        WHERE h.producto_id = ? ORDER BY h.fecha DESC, h.id DESC LIMIT 50`
     )
     .all(productoId) as never

@@ -216,6 +216,14 @@ export const MIGRACIONES: string[] = [
   );
   CREATE INDEX cambios_precio_producto ON cambios_precio(producto_id, fecha);
   CREATE INDEX productos_codigo_proveedor ON productos(codigo_proveedor);
+  `,
+  // 4: compras (IVA, actualizar costos) y origen de un cambio de precio en una compra.
+  `
+  ALTER TABLE operaciones ADD COLUMN con_iva INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE operaciones ADD COLUMN actualizar_costos INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE cambios_precio ADD COLUMN operacion_id INTEGER REFERENCES operaciones(id);
+  CREATE INDEX operaciones_proveedor ON operaciones(proveedor_id);
+  CREATE INDEX operaciones_cliente ON operaciones(cliente_id);
   `
 ]
 

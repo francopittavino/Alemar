@@ -11,6 +11,7 @@ import {
   anularOperacion,
   buscarClientes,
   buscarParaVender,
+  buscarProveedores,
   calcularTotales,
   cambiarEstadoPresupuesto,
   crearClienteRapido,
@@ -173,7 +174,8 @@ app.whenReady().then(() => {
     return r.filePath
   })
   ipcMain.handle('sistema:mostrarArchivo', (_e, ruta: string) => shell.showItemInFolder(ruta))
-  ipcMain.handle('ops:buscarProductos', (_e, texto: string) => buscarParaVender(db, texto))
+  ipcMain.handle('ops:buscarProductos', (_e, texto: string, paraComprar?: boolean) => buscarParaVender(db, texto, 30, !!paraComprar))
+  ipcMain.handle('proveedores:buscar', (_e, texto: string) => buscarProveedores(db, texto))
   ipcMain.handle('ops:medios', () => mediosPago(db))
   ipcMain.handle('ops:inicio', () => resumenInicio(db))
   ipcMain.handle('clientes:buscar', (_e, texto: string) => buscarClientes(db, texto))

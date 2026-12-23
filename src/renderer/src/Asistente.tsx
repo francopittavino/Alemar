@@ -20,6 +20,7 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
   const [confirmacion, setConfirmacion] = useState<PedidoConfirmacion | null>(null)
   const [hayClave, setHayClave] = useState<boolean | null>(null)
   const [clave, setClave] = useState('')
+  const [cambiandoClave, setCambiandoClave] = useState(false)
   const fondo = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -88,14 +89,23 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
         <button className="btn chico" onClick={nueva} disabled={trabajando}>
           Nueva charla
         </button>
+        {hayClave && (
+          <button className="btn chico" onClick={() => setCambiandoClave((c) => !c)} aria-pressed={cambiandoClave}>
+            Clave
+          </button>
+        )}
         <button className="btn chico" onClick={onCerrar} aria-label="Cerrar asistente">
           ✕
         </button>
       </header>
 
-      {hayClave === false ? (
+      {hayClave === false || cambiandoClave ? (
         <div className="conversacion">
-          <p>Para usar el asistente hace falta una clave de la API de Claude.</p>
+          <p>
+            {cambiandoClave
+              ? 'Pegá la clave nueva: reemplaza a la anterior en esta PC.'
+              : 'Para usar el asistente hace falta una clave de la API de Claude.'}
+          </p>
           <label>
             Clave
             <input type="password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="sk-ant-..." />
@@ -107,11 +117,29 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
               await window.api.asistente.guardarClave(clave)
               setClave('')
               setHayClave(true)
+              setCambiandoClave(false)
             }}
           >
             Guardar
           </button>
-          <p className="m">Se guarda cifrada en esta PC.</p>
+          {cambiandoClave && (
+            <div className="en-linea">
+              <button className="btn chico" onClick={() => setCambiandoClave(false)}>
+                Cancelar
+              </button>
+              <button
+                className="btn chico"
+                onClick={async () => {
+                  await window.api.asistente.guardarClave('')
+                  setCambiandoClave(false)
+                  setHayClave(await window.api.asistente.hayClave())
+                }}
+              >
+                Quitar la clave de esta PC
+              </button>
+            </div>
+          )}
+          <p className="m">Se guarda cifrada en esta PC (con el usuario de Windows): no viaja en la base ni en las copias.</p>
         </div>
       ) : (
         <div className="conversacion" role="log" aria-live="polite">

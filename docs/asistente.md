@@ -15,6 +15,7 @@ Panel a la derecha de todas las pantallas. El vendedor le escribe en lenguaje na
 ## Clave de la API
 - **En la PC del cliente:** el panel pide una clave de la API de Claude la primera vez y la guarda **cifrada con DPAPI de Windows** (`safeStorage`) en `%APPDATA%/alemar/claude.key`. No queda en la base ni en el repo.
 - **En desarrollo:** si no hay clave guardada, usa las credenciales del entorno (`ant auth login` o `ANTHROPIC_API_KEY`).
+- **Cambiar la clave:** botón «Clave» en el encabezado del asistente. La nueva reemplaza a la anterior, y también se puede quitar. Como el cifrado depende del usuario de Windows, la clave no viaja si se copia la base o la carpeta a otra PC.
 - La clave se saca de una cuenta de la **Claude Console** (platform.claude.com), con crédito cargado. Lo ideal es que sea una cuenta a nombre del cliente, así el consumo se le factura a él.
 
 ## Costo aproximado

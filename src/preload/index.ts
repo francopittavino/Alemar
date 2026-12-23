@@ -11,11 +11,12 @@ import type {
   OperacionCompleta,
   OperacionListada,
   ProductoBuscado,
+  ProveedorBuscado,
   ResumenInicio,
   Totales
 } from '../main/negocio/operaciones'
 
-export type { ClienteBuscado, DatosOperacion, FiltroOperaciones, MedioPago, OperacionCompleta, OperacionListada, ProductoBuscado, ResumenInicio, Totales }
+export type { ClienteBuscado, DatosOperacion, FiltroOperaciones, MedioPago, OperacionCompleta, OperacionListada, ProductoBuscado, ProveedorBuscado, ResumenInicio, Totales }
 
 export type { Catalogos, DatosProducto, FiltroProductos, ListaAbierta, OpcionesAumento, OpcionesImportacion, Plan, ProductoListado }
 
@@ -61,7 +62,8 @@ const api = {
     copiarImagen: (id: number): Promise<void> => ipcRenderer.invoke('ops:copiarImagen', id),
     guardarDocumento: (id: number, formato: 'pdf' | 'jpg'): Promise<string | null> => ipcRenderer.invoke('ops:guardarDocumento', id, formato),
     mostrarArchivo: (ruta: string): Promise<void> => ipcRenderer.invoke('sistema:mostrarArchivo', ruta),
-    buscarProductos: (texto: string): Promise<ProductoBuscado[]> => ipcRenderer.invoke('ops:buscarProductos', texto),
+    buscarProductos: (texto: string, paraComprar = false): Promise<ProductoBuscado[]> => ipcRenderer.invoke('ops:buscarProductos', texto, paraComprar),
+    buscarProveedores: (texto: string): Promise<ProveedorBuscado[]> => ipcRenderer.invoke('proveedores:buscar', texto),
     medios: (): Promise<MedioPago[]> => ipcRenderer.invoke('ops:medios'),
     inicio: (): Promise<ResumenInicio> => ipcRenderer.invoke('ops:inicio'),
     buscarClientes: (texto: string): Promise<ClienteBuscado[]> => ipcRenderer.invoke('clientes:buscar', texto),
