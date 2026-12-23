@@ -96,10 +96,16 @@ export function stockActual(db: DatabaseSync, productoId: number): number | null
   if (p.stock_inicial == null) return null
   const mov = db
     .prepare(
-      `SELECT COALESCE(SUM(CASE o.tipo WHEN 'venta' THEN -i.cantidad ELSE i.cantidad END), 0) AS m
-       FROM operacion_items i JOIN operaciones o ON o.id = i.operacion_id
-       WHERE i.producto_id = ? AND o.anulada = 0 AND o.tipo IN ('venta','compra','ajuste_stock')`
+      // Movimientos propios + los de los combos que lo incluyen (vender un combo descuenta sus componentes).
+      `SELECT COALESCE(SUM(CASE o.tipo WHEN 'venta' THEN -m.cant ELSE m.cant END), 0) AS m
+       FROM (
+         SELECT i.operacion_id, i.cantidad AS cant FROM operacion_items i WHERE i.producto_id = ?
+         UNION ALL
+         SELECT i.operacion_id, i.cantidad * ci.cantidad FROM operacion_items i
+           JOIN combo_items ci ON ci.combo_id = i.producto_id WHERE ci.producto_id = ?
+       ) m JOIN operaciones o ON o.id = m.operacion_id
+       WHERE o.anulada = 0 AND o.tipo IN ('venta','compra','ajuste_stock')`
     )
-    .get(productoId) as { m: number }
+    .get(productoId, productoId) as { m: number }
   return r2(p.stock_inicial + mov.m)
 }

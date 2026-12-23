@@ -1,10 +1,29 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
+import { writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { Asistente } from './asistente'
 import { borrarClave, crearClienteClaude, guardarClave, hayClave } from './asistente/clave'
 import { abrirBase } from './db'
+import { copiarImagen, nombreArchivo, renderizar } from './documentos'
+import {
+  anularOperacion,
+  buscarClientes,
+  buscarParaVender,
+  calcularTotales,
+  cambiarEstadoPresupuesto,
+  crearClienteRapido,
+  datosParaEditar,
+  guardarOperacion,
+  listarOperaciones,
+  mediosPago,
+  obtenerOperacion,
+  resumenInicio,
+  textoWhatsApp,
+  type DatosOperacion,
+  type FiltroOperaciones
+} from './negocio/operaciones'
 import { adivinarMapeo, categoriaDelArchivo, leerArchivo, leerTexto, type Tabla } from './importacion/leer'
 import { aplicarAumento, aplicarImportacion, planAumento, planImportacion, type OpcionesAumento, type OpcionesImportacion } from './negocio/listas'
 import {
@@ -127,6 +146,38 @@ app.whenReady().then(() => {
   ipcMain.handle('productos:catalogos', () => catalogos(db))
   ipcMain.handle('categorias:margen', (_e, id: number, margen: number | null) => guardarMargenCategoria(db, id, margen))
   ipcMain.handle('proveedores:crear', (_e, nombre: string) => crearProveedor(db, nombre))
+
+  // ---- Ventas y presupuestos ----
+  ipcMain.handle('ops:calcular', (_e, d: DatosOperacion) => calcularTotales(db, d))
+  ipcMain.handle('ops:guardar', (_e, d: DatosOperacion) => guardarOperacion(db, d))
+  ipcMain.handle('ops:listar', (_e, f: FiltroOperaciones) => listarOperaciones(db, f))
+  ipcMain.handle('ops:obtener', (_e, id: number) => obtenerOperacion(db, id))
+  ipcMain.handle('ops:paraEditar', (_e, id: number, pasarAVenta: boolean) => datosParaEditar(db, id, pasarAVenta))
+  ipcMain.handle('ops:estado', (_e, id: number, estado: 'abierto' | 'perdido') => cambiarEstadoPresupuesto(db, id, estado))
+  ipcMain.handle('ops:anular', (_e, id: number, anular: boolean) => anularOperacion(db, id, anular))
+  ipcMain.handle('ops:copiarWhatsapp', async (_e, id: number) => {
+    const t = textoWhatsApp(db, id)
+    await clipboard.writeText(t)
+    return t
+  })
+  ipcMain.handle('ops:copiarImagen', (_e, id: number) => copiarImagen(db, id))
+  ipcMain.handle('ops:guardarDocumento', async (ev, id: number, formato: 'pdf' | 'jpg') => {
+    const win = BrowserWindow.fromWebContents(ev.sender)!
+    const r = await dialog.showSaveDialog(win, {
+      title: formato === 'pdf' ? 'Guardar PDF' : 'Guardar imagen',
+      defaultPath: join(app.getPath('documents'), nombreArchivo(db, id, formato)),
+      filters: [formato === 'pdf' ? { name: 'PDF', extensions: ['pdf'] } : { name: 'Imagen JPG', extensions: ['jpg'] }]
+    })
+    if (r.canceled || !r.filePath) return null
+    await writeFile(r.filePath, await renderizar(db, id, formato))
+    return r.filePath
+  })
+  ipcMain.handle('sistema:mostrarArchivo', (_e, ruta: string) => shell.showItemInFolder(ruta))
+  ipcMain.handle('ops:buscarProductos', (_e, texto: string) => buscarParaVender(db, texto))
+  ipcMain.handle('ops:medios', () => mediosPago(db))
+  ipcMain.handle('ops:inicio', () => resumenInicio(db))
+  ipcMain.handle('clientes:buscar', (_e, texto: string) => buscarClientes(db, texto))
+  ipcMain.handle('clientes:crearRapido', (_e, d: { nombre: string; telefono?: string; vehiculo?: string }) => crearClienteRapido(db, d))
 
   // ---- Listas de precios ----
   ipcMain.handle('listas:abrir', async (ev): Promise<ListaAbierta | null> => {

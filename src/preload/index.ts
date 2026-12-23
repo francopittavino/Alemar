@@ -3,6 +3,19 @@ import type { EventoAsistente } from '../main/asistente'
 import type { ListaAbierta } from '../main/index'
 import type { OpcionesAumento, OpcionesImportacion, Plan } from '../main/negocio/listas'
 import type { Catalogos, DatosProducto, FiltroProductos, ProductoListado } from '../main/negocio/productos'
+import type {
+  ClienteBuscado,
+  DatosOperacion,
+  FiltroOperaciones,
+  MedioPago,
+  OperacionCompleta,
+  OperacionListada,
+  ProductoBuscado,
+  ResumenInicio,
+  Totales
+} from '../main/negocio/operaciones'
+
+export type { ClienteBuscado, DatosOperacion, FiltroOperaciones, MedioPago, OperacionCompleta, OperacionListada, ProductoBuscado, ResumenInicio, Totales }
 
 export type { Catalogos, DatosProducto, FiltroProductos, ListaAbierta, OpcionesAumento, OpcionesImportacion, Plan, ProductoListado }
 
@@ -34,6 +47,25 @@ const api = {
     catalogos: (): Promise<Catalogos> => ipcRenderer.invoke('productos:catalogos'),
     margenCategoria: (id: number, margen: number | null): Promise<void> => ipcRenderer.invoke('categorias:margen', id, margen),
     crearProveedor: (nombre: string): Promise<number> => ipcRenderer.invoke('proveedores:crear', nombre)
+  },
+
+  ops: {
+    calcular: (d: DatosOperacion): Promise<Totales> => ipcRenderer.invoke('ops:calcular', d),
+    guardar: (d: DatosOperacion): Promise<{ id: number; numero: number }> => ipcRenderer.invoke('ops:guardar', d),
+    listar: (f: FiltroOperaciones): Promise<OperacionListada[]> => ipcRenderer.invoke('ops:listar', f),
+    obtener: (id: number): Promise<OperacionCompleta> => ipcRenderer.invoke('ops:obtener', id),
+    paraEditar: (id: number, pasarAVenta: boolean): Promise<DatosOperacion> => ipcRenderer.invoke('ops:paraEditar', id, pasarAVenta),
+    estado: (id: number, estado: 'abierto' | 'perdido'): Promise<void> => ipcRenderer.invoke('ops:estado', id, estado),
+    anular: (id: number, anular: boolean): Promise<void> => ipcRenderer.invoke('ops:anular', id, anular),
+    copiarWhatsapp: (id: number): Promise<string> => ipcRenderer.invoke('ops:copiarWhatsapp', id),
+    copiarImagen: (id: number): Promise<void> => ipcRenderer.invoke('ops:copiarImagen', id),
+    guardarDocumento: (id: number, formato: 'pdf' | 'jpg'): Promise<string | null> => ipcRenderer.invoke('ops:guardarDocumento', id, formato),
+    mostrarArchivo: (ruta: string): Promise<void> => ipcRenderer.invoke('sistema:mostrarArchivo', ruta),
+    buscarProductos: (texto: string): Promise<ProductoBuscado[]> => ipcRenderer.invoke('ops:buscarProductos', texto),
+    medios: (): Promise<MedioPago[]> => ipcRenderer.invoke('ops:medios'),
+    inicio: (): Promise<ResumenInicio> => ipcRenderer.invoke('ops:inicio'),
+    buscarClientes: (texto: string): Promise<ClienteBuscado[]> => ipcRenderer.invoke('clientes:buscar', texto),
+    crearCliente: (d: { nombre: string; telefono?: string; vehiculo?: string }): Promise<number> => ipcRenderer.invoke('clientes:crearRapido', d)
   },
 
   listas: {

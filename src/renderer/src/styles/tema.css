@@ -198,3 +198,73 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 .pestanias button[aria-selected='true'] { border-color: var(--naranja); }
 .pestanias button:focus-visible { outline: 3px solid var(--naranja); }
 .previa { max-height: 58vh; overflow: auto; }
+
+/* Editor de venta / presupuesto */
+.editor { display: flex; flex-direction: column; min-height: 100%; }
+.editor-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.editor-items { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.editor-datos { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 0; }
+.editor-datos label:not(.check) { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
+.editor-datos input:not([type='checkbox']):not([type='radio']), .editor-datos select, .editor-datos textarea, .pago input, .pago select {
+  min-height: 38px; padding: 6px 10px; border: 1px solid var(--linea); border-radius: 8px; background: #fff; width: 100%;
+}
+.editor-datos textarea { resize: vertical; }
+.dos-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modo { gap: 4px; }
+.buscador { position: relative; }
+.buscador input { width: 100%; min-height: 46px; padding: 8px 14px; font-size: 16px; border: 2px solid var(--negro); border-radius: 10px; }
+.sugerencias { list-style: none; margin: 4px 0 0; padding: 4px; background: #fff; border: 1px solid var(--linea); border-radius: 10px; box-shadow: 0 10px 30px #0002; }
+.buscador .sugerencias { position: absolute; z-index: 5; left: 0; right: 0; max-height: 52vh; overflow: auto; }
+.sugerencias.vacia { padding: 10px 14px; position: absolute; left: 0; right: 0; z-index: 5; }
+.sugerencias li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 10px; border-radius: 8px; }
+.buscador .sugerencias li { cursor: pointer; }
+.sugerencias li[aria-selected='true'] { background: var(--naranja-suave); }
+.sugerencias .num { text-align: right; white-space: nowrap; }
+.sugerencias.quieta li { flex-direction: column; gap: 0; }
+.celda { min-height: 34px; padding: 4px 8px; border: 1px solid var(--linea); border-radius: 6px; background: #fff; }
+.celda.ancha { width: 100%; font-weight: 600; }
+.celda.chica { width: 64px; text-align: right; }
+.celda.media { width: 120px; text-align: right; }
+.tabla.items td { vertical-align: middle; }
+.editor-totales { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 6px; }
+.editor-totales > div { background: var(--suave); border-radius: var(--radio); padding: 12px 16px; display: flex; flex-direction: column; }
+.editor-totales small { color: var(--gris); }
+.editor-totales b { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.editor-totales .destacado { background: var(--naranja); }
+.editor-totales .destacado small { color: var(--negro); }
+.editor-totales .destacado b { font-style: italic; }
+.cliente-elegido { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 10px 12px; background: var(--suave); border-radius: var(--radio); }
+.cliente-elegido b { display: block; font-size: 16px; }
+.pagos h3 { margin: 4px 0; }
+.pagos { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--linea); padding-top: 10px; }
+.pago { display: grid; grid-template-columns: 1fr 120px auto; gap: 6px; }
+.pago input { text-align: right; }
+.saldo-pago { display: flex; flex-direction: column; gap: 4px; }
+
+/* Listas y detalle de operaciones */
+.resumen-items { max-width: 60ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.estado { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--suave); white-space: nowrap; }
+.estado.abierto { background: var(--naranja-suave); color: var(--naranja-tinta); }
+.estado.vendido, .estado.pagada { background: #e3f3e8; color: var(--ok); }
+.estado.perdido, .estado.anulada { background: #eee; color: var(--gris); }
+.estado.debe { background: #fde8e7; color: var(--mal); }
+.detalle-cab { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 14px; }
+.detalle-cab .quien { font-size: 20px; }
+.detalle-cab .num { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.detalle-totales { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 12px; font-variant-numeric: tabular-nums; }
+.detalle-totales .grande { font-size: 20px; }
+.detalle-totales .grande b { font-weight: 800; font-style: italic; }
+.nota-op { padding: 10px 14px; border-left: 4px solid var(--naranja); background: var(--suave); white-space: pre-wrap; }
+.acciones-detalle { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; width: 100%; }
+.acciones-detalle .grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lista-simple { list-style: none; margin: 0; padding: 0; }
+.lista-simple li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+.tabla.items td:first-child { width: 100%; min-width: 220px; }
+.tabla.items th, .tabla.items td { padding-left: 6px; padding-right: 6px; }
+/* Con poco ancho (asistente abierto), los datos pasan abajo de los productos */
+main { container-type: inline-size; }
+@container (max-width: 1080px) {
+  .editor-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .editor-datos { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; }
+  .editor-datos .pagos { grid-column: 1 / -1; }
+}
