@@ -119,11 +119,16 @@ export function Productos(): React.JSX.Element {
               {productos.map((p) => (
                 <tr key={p.id} onClick={() => setAbierto(p.id)} className="clic">
                   <td>
-                    <button className="enlace" onClick={() => setAbierto(p.id)}>
-                      {p.nombre}
-                    </button>
-                    <div className="m">
-                      {[p.codigo, p.marca, p.es_combo ? 'Combo' : null, p.precio_fijo != null ? 'Precio fijo' : null].filter(Boolean).join(' · ')}
+                    <div className="con-foto">
+                      <Miniatura archivo={p.foto} />
+                      <div>
+                        <button className="enlace" onClick={() => setAbierto(p.id)}>
+                          {p.nombre}
+                        </button>
+                        <div className="m">
+                          {[p.codigo, p.marca, p.es_combo ? 'Combo' : null, p.precio_fijo != null ? 'Precio fijo' : null].filter(Boolean).join(' · ')}
+                        </div>
+                      </div>
                     </div>
                   </td>
                   <td>{p.categoria ?? '—'}</td>
@@ -272,6 +277,7 @@ function EditorProducto({ id, catalogos, onCerrar }: { id: number | null; catalo
       <p className="m">
         El precio contado es el fijo si lo cargás; si no, sale del costo + IVA + margen, redondeado a $1.000. El de lista es el contado + 25 %.
       </p>
+      {id != null && <FotosProducto productoId={id} />}
       {historial.length > 0 && (
         <>
           <h3>Cambios de precio</h3>
@@ -306,3 +312,58 @@ function EditorProducto({ id, catalogos, onCerrar }: { id: number | null; catalo
 }
 
 const num = (n: number | null): string => (n == null ? '' : String(n).replace('.', ','))
+
+export function Miniatura({ archivo, tamanio = 44 }: { archivo: string | null; tamanio?: number }): React.JSX.Element {
+  return archivo ? (
+    <img className="miniatura" src={window.api.fotos.url(archivo)} alt="" width={tamanio} height={tamanio} loading="lazy" />
+  ) : (
+    <span className="miniatura vacia" style={{ width: tamanio, height: tamanio }} aria-hidden="true" />
+  )
+}
+
+function FotosProducto({ productoId }: { productoId: number }): React.JSX.Element {
+  const [fotos, setFotos] = useState<{ id: number; archivo: string }[]>([])
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    window.api.fotos.listar(productoId).then(setFotos)
+  }, [productoId])
+  return (
+    <>
+      <h3>Fotos</h3>
+      <div className="fotos-producto">
+        {fotos.map((f) => (
+          <figure key={f.id}>
+            <img src={window.api.fotos.url(f.archivo)} alt="" />
+            <button
+              className="btn chico"
+              aria-label="Quitar foto"
+              onClick={async () => {
+                await window.api.fotos.quitar(f.id)
+                setFotos(await window.api.fotos.listar(productoId))
+              }}
+            >
+              Quitar
+            </button>
+          </figure>
+        ))}
+        {fotos.length < 3 && (
+          <button
+            className="agregar-foto"
+            onClick={async () => {
+              setError(null)
+              try {
+                setFotos(await window.api.fotos.agregar(productoId))
+              } catch (e) {
+                setError(mensajeError(e))
+              }
+            }}
+          >
+            + Agregar foto
+          </button>
+        )}
+      </div>
+      {error && <p className="mal">{error}</p>}
+      <p className="m">Hasta 3 fotos. Salen en el presupuesto para el cliente.</p>
+    </>
+  )
+}

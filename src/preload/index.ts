@@ -50,6 +50,13 @@ const api = {
     crearProveedor: (nombre: string): Promise<number> => ipcRenderer.invoke('proveedores:crear', nombre)
   },
 
+  fotos: {
+    listar: (productoId: number): Promise<{ id: number; archivo: string }[]> => ipcRenderer.invoke('fotos:listar', productoId),
+    agregar: (productoId: number): Promise<{ id: number; archivo: string }[]> => ipcRenderer.invoke('fotos:agregar', productoId),
+    quitar: (fotoId: number): Promise<void> => ipcRenderer.invoke('fotos:quitar', fotoId),
+    url: (archivo: string): string => `foto://f/${encodeURIComponent(archivo)}`
+  },
+
   ops: {
     calcular: (d: DatosOperacion): Promise<Totales> => ipcRenderer.invoke('ops:calcular', d),
     guardar: (d: DatosOperacion): Promise<{ id: number; numero: number }> => ipcRenderer.invoke('ops:guardar', d),

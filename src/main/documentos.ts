@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import logoRuta from '../../resources/logo-alemar.png?asset'
+import { fotoComoDataUrl, fotosDe } from './fotos'
 import { leerConfig, type ConfigPrecios } from './negocio/precios'
 import { obtenerOperacion, type OperacionCompleta } from './negocio/operaciones'
 
@@ -32,7 +33,7 @@ interface Negocio {
   whatsapp: string
 }
 
-export function htmlDocumento(o: OperacionCompleta, cfg: ConfigPrecios, neg: Negocio): string {
+export function htmlDocumento(o: OperacionCompleta, cfg: ConfigPrecios, neg: Negocio, fotos: (productoId: number | null) => string[] = () => []): string {
   const logo = `data:image/png;base64,${readFileSync(logoRuta).toString('base64')}`
   const off = Math.round(100 - 100 / (1 + cfg.recargoLista / 100))
   const t = o.totales
@@ -47,6 +48,7 @@ export function htmlDocumento(o: OperacionCompleta, cfg: ConfigPrecios, neg: Neg
         ${t.sumar ? '' : `<div class="opcion">Opción ${k + 1}</div>`}
         <div class="nombre">${i.cantidad !== 1 ? `<span class="cant">${i.cantidad} ×</span> ` : ''}${esc(i.descripcion)}</div>
         ${i.codigo ? `<div class="cod">Código ${esc(i.codigo)}</div>` : ''}
+        ${((f) => (f.length ? `<div class="fotos n${f.length}">${f.map((u) => `<img src="${u}" alt="">`).join('')}</div>` : ''))(fotos(i.producto_id))}
         <div class="precios">
           <div><small>Precio de lista</small><b>${p$(i.lista_total)}</b></div>
           <div><small>Hasta ${cfg.cuotas} cuotas fijas de</small><b>${p$(i.cuota)}</b></div>
@@ -106,6 +108,9 @@ body{width:1080px;font-family:Archivo,sans-serif;color:#17120f;font-size:24px;li
 .nombre{font-size:30px;font-weight:800;line-height:1.2}
 .cant{color:#b34600}
 .cod{color:#655a53;font-size:19px;margin-top:4px}
+.fotos{display:grid;gap:10px;margin-top:16px}.fotos img{width:100%;object-fit:cover;border-radius:14px;display:block}
+.fotos.n1 img{height:520px}.fotos.n2{grid-template-columns:1fr 1fr}.fotos.n2 img{height:400px}
+.fotos.n3{grid-template-columns:2fr 1fr;grid-template-rows:200px 200px}.fotos.n3 img{height:100%}.fotos.n3 img:first-child{grid-row:1/3}
 .precios{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:14px;margin-top:20px}
 .precios>div,.totales>div{background:#f6f2ef;border-radius:14px;padding:14px 18px}
 .precios small,.totales small{display:block;color:#655a53;font-size:18px}
@@ -147,7 +152,10 @@ ${esPres ? '' : '<div class="legal">Documento no válido como factura.</div>'}
 /** Renderiza el documento y devuelve el PDF o la imagen JPG. */
 export async function renderizar(db: DatabaseSync, id: number, formato: 'pdf' | 'jpg' | 'png'): Promise<Buffer> {
   const o = obtenerOperacion(db, id)
-  const html = htmlDocumento(o, leerConfig<ConfigPrecios>(db, 'precios'), leerConfig<Negocio>(db, 'negocio'))
+  // Fotos solo en el presupuesto (el comprobante de venta va sin).
+  const fotos = (productoId: number | null): string[] =>
+    o.tipo === 'presupuesto' && productoId ? fotosDe(db, productoId).map((f) => fotoComoDataUrl(f.archivo)).filter((u): u is string => !!u) : []
+  const html = htmlDocumento(o, leerConfig<ConfigPrecios>(db, 'precios'), leerConfig<Negocio>(db, 'negocio'), fotos)
   const dir = mkdtempSync(join(tmpdir(), 'alemar-doc-'))
   const archivo = join(dir, 'documento.html')
   writeFileSync(archivo, html)

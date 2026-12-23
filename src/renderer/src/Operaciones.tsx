@@ -6,10 +6,10 @@ type Tipo = FiltroOperaciones['tipo']
 
 const ESTADOS: Record<Tipo, [string, string][]> = {
   presupuesto: [
+    ['', 'Todos'],
     ['abierto', 'Abiertos'],
     ['vendido', 'Vendidos'],
     ['perdido', 'Perdidos'],
-    ['todas', 'Todos'],
     ['anuladas', 'Anulados']
   ],
   venta: [
@@ -45,7 +45,7 @@ export function ListaOperaciones({
   onEditar: (id: number, tipo: Tipo) => void
   onPasarAVenta: (id: number) => void
 }): React.JSX.Element {
-  const [f, setF] = useState<FiltroOperaciones>({ tipo, texto: '', mes: null, estado: tipo === 'presupuesto' ? 'abierto' : '' })
+  const [f, setF] = useState<FiltroOperaciones>({ tipo, texto: '', mes: null, estado: '' })
   const [filas, setFilas] = useState<OperacionListada[] | null>(null)
 
   const cargar = useCallback(() => {

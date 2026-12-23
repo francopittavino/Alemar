@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ClienteBuscado, DatosOperacion, MedioPago, ProductoBuscado, ProveedorBuscado, Totales } from '../../preload'
 import { Aviso, mensajeError, numeroDe, pesos } from './comun'
+import { Miniatura } from './Productos'
 
 type Tipo = DatosOperacion['tipo']
 
@@ -554,9 +555,12 @@ function Buscador({ onElegir, paraComprar }: { onElegir: (p: ProductoBuscado) =>
               onMouseEnter={() => setSel(i)}
               onMouseDown={(e) => (e.preventDefault(), elegir(p))}
             >
-              <div>
-                <b>{p.nombre}</b>
-                <div className="m">{[p.codigo, p.marca, p.categoria].filter(Boolean).join(' · ')}</div>
+              <div className="con-foto">
+                <Miniatura archivo={p.foto} tamanio={40} />
+                <div>
+                  <b>{p.nombre}</b>
+                  <div className="m">{[p.codigo, p.marca, p.categoria].filter(Boolean).join(' · ')}</div>
+                </div>
               </div>
               <div className="num">
                 <b>{paraComprar ? (p.costo != null ? `costo ${pesos(p.costo)}` : 'sin costo') : pesos(p.contado)}</b>

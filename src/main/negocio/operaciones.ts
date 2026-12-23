@@ -575,6 +575,7 @@ export interface ProductoBuscado {
   stock: number | null
   costo: number | null
   es_combo: boolean
+  foto: string | null
 }
 
 export function buscarParaVender(db: DatabaseSync, texto: string, limite = 30, paraComprar = false): ProductoBuscado[] {
@@ -582,7 +583,8 @@ export function buscarParaVender(db: DatabaseSync, texto: string, limite = 30, p
   const cfg = leerConfig<ConfigPrecios>(db, 'precios')
   const filas = db
     .prepare(
-      `SELECT p.id, p.codigo, p.codigo_proveedor, p.nombre, p.marca, p.costo, p.es_combo, c.nombre AS categoria FROM productos p
+      `SELECT p.id, p.codigo, p.codigo_proveedor, p.nombre, p.marca, p.costo, p.es_combo, c.nombre AS categoria,
+              (SELECT archivo FROM producto_fotos f WHERE f.producto_id = p.id ORDER BY orden, id LIMIT 1) AS foto FROM productos p
        LEFT JOIN categorias c ON c.id = p.categoria_id WHERE p.activo = 1 ${paraComprar ? 'AND p.es_combo = 0' : ''}`
     )
     .all() as {
@@ -594,6 +596,7 @@ export function buscarParaVender(db: DatabaseSync, texto: string, limite = 30, p
     costo: number | null
     es_combo: number
     categoria: string | null
+    foto: string | null
   }[]
   const q = texto.trim().toUpperCase()
   const hallados = filas.filter((p) => coincide([p.codigo, p.codigo_proveedor, p.nombre, p.marca, p.categoria].join(' '), texto))
@@ -609,7 +612,8 @@ export function buscarParaVender(db: DatabaseSync, texto: string, limite = 30, p
       lista: contado == null ? null : precioLista(cfg, contado),
       stock: stockActual(db, p.id),
       costo: p.costo,
-      es_combo: !!p.es_combo
+      es_combo: !!p.es_combo,
+      foto: p.foto
     }
   })
   // Primero el código exacto, después los que tienen stock.

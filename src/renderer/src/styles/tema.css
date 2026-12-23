@@ -275,3 +275,13 @@ main { container-type: inline-size; }
 .tarjeta-op b::after { content: ' →'; color: var(--naranja); }
 .tarjeta-op:hover { background: var(--naranja-suave); }
 .tarjeta-op:focus-visible { outline: 3px solid var(--naranja); outline-offset: 2px; }
+
+/* Fotos de productos */
+.con-foto { display: flex; align-items: center; gap: 10px; }
+.miniatura { flex: none; object-fit: cover; border-radius: 6px; background: var(--suave); border: 1px solid var(--linea); }
+.miniatura.vacia { display: inline-block; }
+.fotos-producto { display: flex; flex-wrap: wrap; gap: 10px; }
+.fotos-producto figure { margin: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.fotos-producto img { width: 140px; height: 140px; object-fit: cover; border-radius: 8px; border: 1px solid var(--linea); }
+.agregar-foto { width: 140px; height: 140px; font: inherit; font-weight: 600; cursor: pointer; border: 2px dashed var(--linea); border-radius: 8px; background: var(--suave); }
+.agregar-foto:hover { border-color: var(--naranja); }

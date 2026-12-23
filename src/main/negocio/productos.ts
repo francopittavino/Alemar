@@ -30,6 +30,7 @@ export interface ProductoListado {
   es_combo: boolean
   activo: boolean
   precio_actualizado: string | null
+  foto: string | null
 }
 
 export function listarProductos(db: DatabaseSync, f: FiltroProductos = {}): ProductoListado[] {
@@ -47,7 +48,8 @@ export function listarProductos(db: DatabaseSync, f: FiltroProductos = {}): Prod
     .prepare(
       `SELECT p.id, p.codigo, p.nombre, p.categoria_id, c.nombre AS categoria, p.marca, p.proveedor_id, pr.nombre AS proveedor,
               p.costo, p.iva, p.margen, c.margen AS margen_categoria, p.precio_fijo, p.stock_minimo, p.es_combo, p.activo,
-              p.precio_actualizado, p.codigo_proveedor
+              p.precio_actualizado, p.codigo_proveedor,
+              (SELECT archivo FROM producto_fotos f WHERE f.producto_id = p.id ORDER BY orden, id LIMIT 1) AS foto
        FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id LEFT JOIN proveedores pr ON pr.id = p.proveedor_id
        WHERE ${where.join(' AND ')} ORDER BY c.nombre, p.nombre`
     )
@@ -87,7 +89,8 @@ export function listarProductos(db: DatabaseSync, f: FiltroProductos = {}): Prod
       stock_minimo: p.stock_minimo,
       es_combo: !!p.es_combo,
       activo: !!p.activo,
-      precio_actualizado: p.precio_actualizado
+      precio_actualizado: p.precio_actualizado,
+      foto: p.foto
     })
   }
   return res

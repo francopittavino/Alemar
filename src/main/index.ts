@@ -7,6 +7,7 @@ import { Asistente } from './asistente'
 import { borrarClave, crearClienteClaude, guardarClave, hayClave } from './asistente/clave'
 import { abrirBase } from './db'
 import { copiarImagen, nombreArchivo, renderizar } from './documentos'
+import { agregarFotos, fotosDe, quitarFoto, registrarEsquemaFotos, servirFotos } from './fotos'
 import {
   anularOperacion,
   buscarClientes,
@@ -97,7 +98,10 @@ function crearVentana(): void {
   else win.loadFile(join(import.meta.dirname, '../renderer/index.html'))
 }
 
+registrarEsquemaFotos()
+
 app.whenReady().then(() => {
+  servirFotos()
   db = abrirBase(join(app.getPath('userData'), 'alemar.db'))
   asistente = new Asistente(db, crearClienteClaude)
 
@@ -143,6 +147,18 @@ app.whenReady().then(() => {
   ipcMain.handle('productos:catalogos', () => catalogos(db))
   ipcMain.handle('categorias:margen', (_e, id: number, margen: number | null) => guardarMargenCategoria(db, id, margen))
   ipcMain.handle('proveedores:crear', (_e, nombre: string) => crearProveedor(db, nombre))
+
+  // ---- Fotos de productos ----
+  ipcMain.handle('fotos:listar', (_e, productoId: number) => fotosDe(db, productoId))
+  ipcMain.handle('fotos:agregar', async (ev, productoId: number) => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(ev.sender)!, {
+      title: 'Elegir fotos del producto',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'webp'] }]
+    })
+    return r.canceled ? fotosDe(db, productoId) : agregarFotos(db, productoId, r.filePaths)
+  })
+  ipcMain.handle('fotos:quitar', (_e, fotoId: number) => quitarFoto(db, fotoId))
 
   // ---- Ventas y presupuestos ----
   ipcMain.handle('ops:calcular', (_e, d: DatosOperacion) => calcularTotales(db, d))
