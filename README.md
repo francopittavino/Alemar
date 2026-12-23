@@ -1,0 +1,27 @@
+# Alemar
+
+Sistema de gestión para **Alemar Accesorios** (accesorios para autos y camionetas): ventas, presupuestos, productos y stock, compras, clientes y proveedores con cuenta corriente, caja, informes y **facturación electrónica ARCA**.
+
+Aplicación de escritorio para Windows hecha con Electron, React, TypeScript y SQLite local (`node:sqlite`).
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev        # abre la app con recarga en caliente
+npm run typecheck
+npm run build
+```
+
+La base de datos se crea sola en `%APPDATA%/alemar/alemar.db`.
+
+## Documentación
+- [Relevamiento del prototipo y del material del cliente](docs/relevamiento-prototipo.md)
+- [Plan de facturación ARCA](docs/arca.md)
+
+## Estructura
+```
+src/main/       proceso principal: ventana, base de datos, ARCA (próximamente)
+src/preload/    puente seguro entre la interfaz y el proceso principal
+src/renderer/   interfaz (React)
+```

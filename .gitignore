@@ -1,0 +1,26 @@
+node_modules/
+out/
+dist/
+release/
+*.log
+
+# Material del cliente (no va al repo público)
+referencias/
+
+# Certificados y claves de ARCA: NUNCA al repo
+*.crt
+*.key
+*.pem
+*.p12
+*.pfx
+certs/
+
+# Base de datos local
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+.env
+.env.*
+!.env.example

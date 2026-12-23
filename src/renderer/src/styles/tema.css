@@ -1,0 +1,80 @@
+/* Tema Alemar: tomado del logo (naranja, negro y blanco; trazo itálico y veloz) */
+:root {
+  color-scheme: light;
+  --naranja: #f36b10;
+  --naranja-hover: #ff7f2a;
+  --naranja-tinta: #b34600; /* naranja legible sobre blanco */
+  --naranja-suave: #ffe3cd;
+  --negro: #17120f;
+  --gris: #655a53;
+  --linea: #e4ddd8;
+  --suave: #f6f2ef;
+  --fondo: #ffffff;
+  --ok: #1b6e3c;
+  --mal: #b3201a;
+  --radio: 10px;
+  font: 15px/1.45 Archivo, system-ui, sans-serif;
+  color: var(--negro);
+  background: var(--fondo);
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html, body, #root { height: 100%; margin: 0; }
+
+/* Títulos con el aire del logo: itálica gruesa */
+h1, .marca {
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+h1 { font-size: 30px; margin: 0; }
+h2 { font-size: 18px; margin: 0 0 10px; font-weight: 700; }
+
+.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100%; }
+
+/* Barra lateral */
+.lateral {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 18px 12px; border-right: 1px solid var(--linea); background: var(--fondo);
+  overflow-y: auto;
+}
+.lateral img { width: 190px; margin: 0 auto 14px; display: block; }
+.lateral button {
+  all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border-radius: 8px; font-weight: 500; font-size: 15px;
+}
+.lateral button:hover { background: var(--suave); }
+.lateral button[aria-current='page'] { background: var(--naranja); font-weight: 700; }
+.lateral button:focus-visible { outline: 3px solid var(--naranja); outline-offset: 2px; }
+.lateral .pie { margin-top: auto; padding: 12px; font-size: 12px; color: var(--gris); }
+
+main { overflow: auto; padding: 26px 34px 60px; }
+.arriba { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 20px; }
+.arriba h1 { margin-right: auto; }
+
+/* Botones */
+.btn {
+  font: inherit; font-weight: 600; min-height: 40px; padding: 8px 16px; cursor: pointer;
+  border-radius: 8px; border: 1px solid var(--linea); background: var(--fondo); color: var(--negro);
+}
+.btn:hover { border-color: var(--negro); }
+.btn.principal { background: var(--naranja); border-color: var(--naranja); }
+.btn.principal:hover { background: var(--naranja-hover); }
+.btn:focus-visible { outline: 3px solid var(--naranja); outline-offset: 2px; }
+
+/* Indicadores (el primero en naranja, como en el prototipo) */
+.indicadores {
+  display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; margin-bottom: 26px;
+  border-radius: 12px; overflow: hidden; background: var(--suave);
+}
+.indicadores > div { padding: 18px 20px; }
+.indicadores > div:first-child { background: var(--naranja); }
+.indicadores small { display: block; font-size: 13px; color: var(--gris); }
+.indicadores > div:first-child small { color: var(--negro); }
+.indicadores b { display: block; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.indicadores > div:first-child b { font-size: 36px; font-style: italic; }
+
+.dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+.vacio { padding: 22px; border: 1px dashed var(--linea); border-radius: var(--radio); color: var(--gris); }
+.m { color: var(--gris); font-size: 13px; }
