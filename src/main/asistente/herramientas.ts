@@ -77,6 +77,22 @@ function pagosDe(db: DatabaseSync, pagos: { medio: string; importe?: number }[],
 
 const HERRAMIENTAS = [
   def({
+    nombre: 'preguntar',
+    descripcion:
+      'Hacele una pregunta al usuario cuando te falta un dato para seguir. Se muestra con botones de opciones y un campo para escribir otra cosa. ' +
+      'Usala SIEMPRE que tengas que preguntar algo (no escribas la pregunta como texto). Dale 2 a 5 opciones concretas y cortas, sacadas de los datos ' +
+      '(ej: los productos que encontraste, los medios de pago, los clientes parecidos). La respuesta llega como resultado de esta herramienta.',
+    esquema: z.object({
+      pregunta: z.string().min(1).describe('Corta, una línea'),
+      opciones: z.array(z.string().min(1).max(80)).min(2).max(5).describe('Respuestas posibles, cortas')
+    }),
+    escribe: false,
+    ejecutar() {
+      throw new Error('La pregunta la maneja el asistente.') // nunca se ejecuta: index.ts la intercepta
+    }
+  }),
+
+  def({
     nombre: 'buscar_productos',
     descripcion:
       'Busca productos del catálogo por palabras (nombre, código, marca, categoría o vehículo). Todas las palabras tienen que aparecer. ' +
@@ -602,6 +618,8 @@ export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = HERRAMIENTAS.map((h) =>
   const { $schema: _, ...schema } = z.toJSONSchema(h.esquema) as Record<string, unknown>
   return { name: h.nombre, description: h.descripcion, input_schema: schema as Anthropic.Beta.Messages.BetaTool.InputSchema }
 })
+
+export const ESQUEMA_PREGUNTA = HERRAMIENTAS[0].esquema
 
 export const ES_ESCRITURA = new Set(HERRAMIENTAS.filter((h) => h.escribe).map((h) => h.nombre))
 

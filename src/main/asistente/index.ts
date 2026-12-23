@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { DatabaseSync } from 'node:sqlite'
 import { leerConfig } from '../negocio/precios'
-import { ejecutarHerramienta, ES_ESCRITURA, TOOLS, type Confirmar } from './herramientas'
+import { ejecutarHerramienta, ES_ESCRITURA, ESQUEMA_PREGUNTA, TOOLS, type Confirmar } from './herramientas'
 
 const MODELO = 'claude-opus-5-5'
 const MAX_VUELTAS = 25
@@ -10,6 +10,7 @@ export type EventoAsistente =
   | { tipo: 'texto'; delta: string }
   | { tipo: 'herramienta'; nombre: string; estado: 'inicio' | 'ok' | 'error' | 'cancelado'; detalle?: string }
   | { tipo: 'operacion'; id: number } // se muestra como tarjeta en la charla
+  | { tipo: 'pregunta'; pregunta: string; opciones: string[] } // botones + campo libre; la respuesta es el próximo mensaje
   | { tipo: 'fin' }
   | { tipo: 'error'; mensaje: string }
 
@@ -54,6 +55,7 @@ Cómo trabajar:
 - La facturación electrónica con ARCA todavía no está conectada (falta el certificado del negocio): si te piden facturar, registrá la venta si corresponde y aclará que la factura todavía se hace aparte.
 - Si algo no está en el catálogo, decilo. Agregalo como ítem escrito a mano solo si el usuario te dio el precio.
 - Si un pedido es ambiguo y elegir mal cambia el resultado (por ejemplo, el año del vehículo define qué producto va), preguntá antes; si no, decidí con criterio y aclaralo en la respuesta.
+- Para preguntar usá siempre la herramienta preguntar, con opciones concretas: no escribas la pregunta en el texto.
 - Precios: "contado" es efectivo o transferencia; "lista" es hasta 6 cuotas fijas con tarjeta. Todos con IVA incluido.
 - Respondé en español rioplatense, en texto plano y lo más corto posible: 1 a 3 líneas, sin saludos, sin repetir el pedido y sin explicar los pasos que hiciste. Cuando creás un presupuesto, una venta o una compra, el usuario ve un botón para abrirla en la charla: no repitas los ítems ni los precios, decí solo una línea, por ejemplo "Listo, presupuesto N° 12." o "Venta N° 8, quedan $50.000 en su cuenta." y algo que convenga aclarar. En otras respuestas usá lista solo si hay varios productos, una línea cada uno. Mostrá los precios como $1.234.567.
 
@@ -67,6 +69,8 @@ ${asistente.reglas}`
 export class Asistente {
   private historial: Anthropic.Beta.Messages.BetaMessageParam[] = []
   private control: AbortController | null = null
+  /** Si el asistente quedó esperando la respuesta a una pregunta: los resultados ya listos + el id de la pregunta. */
+  private esperando: { resultados: Anthropic.Beta.Messages.BetaToolResultBlockParam[]; preguntaId: string } | null = null
 
   constructor(
     private db: DatabaseSync,
@@ -76,6 +80,7 @@ export class Asistente {
   reiniciar(): void {
     this.detener()
     this.historial = []
+    this.esperando = null
   }
 
   detener(): void {
@@ -91,7 +96,11 @@ export class Asistente {
     const control = new AbortController()
     this.control = control
     // Trabajamos sobre una copia: si algo falla a mitad de camino, el historial queda como estaba.
-    const mensajes = [...this.historial, { role: 'user' as const, content: texto }]
+    // Si había una pregunta pendiente, el mensaje es su respuesta.
+    const contenido: Anthropic.Beta.Messages.BetaMessageParam['content'] = this.esperando
+      ? [...this.esperando.resultados, { type: 'tool_result', tool_use_id: this.esperando.preguntaId, content: `El usuario respondió: ${texto}` }]
+      : texto
+    const mensajes: Anthropic.Beta.Messages.BetaMessageParam[] = [...this.historial, { role: 'user', content: contenido }]
     try {
       const client = this.crearCliente()
       for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
@@ -150,12 +159,28 @@ export class Asistente {
             ? { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(r.resultado) }
             : { type: 'tool_result', tool_use_id: b.id, content: r.error, is_error: true }
         }
-        await Promise.all(llamadas.map((b, i) => (ES_ESCRITURA.has(b.name) ? null : correr(b, i))))
-        for (const [i, b] of llamadas.entries()) if (ES_ESCRITURA.has(b.name)) await correr(b, i)
+        const pregunta = llamadas.findIndex((b) => b.name === 'preguntar')
+        const otras = llamadas.filter((_, i) => i !== pregunta)
+        await Promise.all(otras.map((b) => (ES_ESCRITURA.has(b.name) ? null : correr(b, llamadas.indexOf(b)))))
+        for (const b of otras) if (ES_ESCRITURA.has(b.name)) await correr(b, llamadas.indexOf(b))
         if (control.signal.aborted) return
+        if (pregunta >= 0) {
+          const b = llamadas[pregunta]
+          const v = ESQUEMA_PREGUNTA.safeParse(b.input)
+          if (v.success) {
+            // Se corta acá: la respuesta del usuario llega en el próximo mensaje.
+            emitir({ tipo: 'pregunta', pregunta: v.data.pregunta, opciones: v.data.opciones })
+            this.esperando = { resultados: resultados.filter(Boolean), preguntaId: b.id }
+            this.historial = mensajes
+            emitir({ tipo: 'fin' })
+            return
+          }
+          resultados[pregunta] = { type: 'tool_result', tool_use_id: b.id, content: 'Pregunta inválida: 2 a 5 opciones cortas.', is_error: true }
+        }
         mensajes.push({ role: 'user', content: resultados })
       }
       this.historial = mensajes
+      this.esperando = null
       emitir({ tipo: 'fin' })
     } catch (e) {
       if (control.signal.aborted) emitir({ tipo: 'error', mensaje: 'Frenado.' })

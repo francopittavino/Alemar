@@ -285,3 +285,12 @@ main { container-type: inline-size; }
 .fotos-producto img { width: 140px; height: 140px; object-fit: cover; border-radius: 8px; border: 1px solid var(--linea); }
 .agregar-foto { width: 140px; height: 140px; font: inherit; font-weight: 600; cursor: pointer; border: 2px dashed var(--linea); border-radius: 8px; background: var(--suave); }
 .agregar-foto:hover { border-color: var(--naranja); }
+
+/* Pregunta del asistente con opciones */
+.asistente .pregunta { background: #fff; border: 1px solid var(--linea); border-left: 4px solid var(--naranja); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.asistente .pregunta p { margin: 0; font-weight: 600; }
+.asistente .pregunta .opciones { display: flex; flex-direction: column; gap: 6px; }
+.asistente .pregunta .opciones .btn { text-align: left; justify-content: flex-start; white-space: normal; }
+.asistente .pregunta .opciones .btn:hover { border-color: var(--naranja); }
+.asistente .pregunta .otra { display: flex; gap: 6px; }
+.asistente .pregunta .otra input { flex: 1; min-width: 0; }

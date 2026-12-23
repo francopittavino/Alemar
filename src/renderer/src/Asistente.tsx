@@ -8,6 +8,7 @@ type Linea =
   | { tipo: 'paso'; texto: string; estado: 'inicio' | 'ok' | 'error' | 'cancelado' }
   | { tipo: 'error'; texto: string }
   | { tipo: 'operacion'; id: number }
+  | { tipo: 'pregunta'; pregunta: string; opciones: string[] }
 
 const EJEMPLOS = [
   'Presupuesto de tapa rígida para una Hilux 2020, para Juan Pérez',
@@ -43,6 +44,7 @@ export function Asistente({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir
         }
         if (e.tipo === 'error') return [...ls, { tipo: 'error', texto: e.mensaje }]
         if (e.tipo === 'operacion') return [...ls, { tipo: 'operacion', id: e.id }]
+        if (e.tipo === 'pregunta') return [...ls, { tipo: 'pregunta', pregunta: e.pregunta, opciones: e.opciones }]
         return ls
       })
     })
@@ -151,6 +153,8 @@ export function Asistente({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir
           {lineas.map((l, i) =>
             l.tipo === 'operacion' ? (
               <TarjetaOperacion key={i} id={l.id} onAbrir={onAbrir} />
+            ) : l.tipo === 'pregunta' ? (
+              <Pregunta key={i} pregunta={l.pregunta} opciones={l.opciones} activa={i === lineas.length - 1 && !trabajando} onResponder={enviar} />
             ) : l.tipo === 'paso' ? (
               <div key={i} className={`paso ${l.estado}`}>
                 {l.estado === 'inicio' ? '…' : l.estado === 'ok' ? '✓' : l.estado === 'cancelado' ? '–' : '✕'} {l.texto}
@@ -197,6 +201,49 @@ export function Asistente({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir
         )}
       </form>
     </aside>
+  )
+}
+
+/** Pregunta del asistente: opciones en botones y, abajo, un campo para responder otra cosa. */
+function Pregunta({
+  pregunta,
+  opciones,
+  activa,
+  onResponder
+}: {
+  pregunta: string
+  opciones: string[]
+  activa: boolean
+  onResponder: (t: string) => void
+}): React.JSX.Element {
+  const [otra, setOtra] = useState('')
+  return (
+    <div className="pregunta" role="group" aria-label={pregunta}>
+      <p>{pregunta}</p>
+      {activa && (
+        <>
+          <div className="opciones">
+            {opciones.map((o) => (
+              <button key={o} className="btn" onClick={() => onResponder(o)}>
+                {o}
+              </button>
+            ))}
+          </div>
+          <form
+            className="otra"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (otra.trim()) onResponder(otra)
+            }}
+          >
+            <input value={otra} onChange={(e) => setOtra(e.target.value)} placeholder="Otra cosa / aclaración…" aria-label="Responder otra cosa" />
+            <button type="submit" className="btn chico" disabled={!otra.trim()}>
+              Responder
+            </button>
+          </form>
+        </>
+      )}
+    </div>
   )
 }
 
