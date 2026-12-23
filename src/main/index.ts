@@ -118,12 +118,8 @@ app.whenReady().then(() => {
     await asistente.enviar(
       texto,
       (e) => wc.send('asistente:evento', e),
-      (accion) =>
-        new Promise<boolean>((resolve) => {
-          const id = randomUUID()
-          confirmacionesPendientes.set(id, resolve)
-          wc.send('asistente:confirmar', { id, ...accion })
-        })
+      // Pedido del usuario: el asistente hace las acciones sin pedir confirmación.
+      async () => true
     )
   })
   ipcMain.handle('asistente:responder', (_ev, id: string, ok: boolean) => {

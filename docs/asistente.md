@@ -6,7 +6,8 @@ Panel a la derecha de todas las pantallas. El vendedor le escribe en lenguaje na
 - **API de mensajes de Claude** (`@anthropic-ai/sdk`), modelo `claude-opus-5-5`, esfuerzo `medium`, con respuesta en streaming. El loop del agente corre en el proceso principal de Electron (`src/main/asistente/index.ts`), así las herramientas leen y escriben directo la base local.
 - **Herramientas** (`src/main/asistente/herramientas.ts`), con entradas validadas con Zod:
   - Lectura: `buscar_productos`, `buscar_clientes`, `ver_cliente`, `listar_presupuestos`, `ver_operacion`, `resumen_ventas`.
-  - Escritura: `crear_cliente`, `agregar_vehiculo`, `crear_presupuesto`, `aumentar_precios` (por categoría, marca o proveedor). **Siempre muestran una vista previa y esperan que el usuario toque Confirmar.** Si cancela, el asistente se entera y pregunta qué cambiar.
+  - Escritura: `crear_cliente`, `agregar_vehiculo`, `crear_presupuesto`, `aumentar_precios` (por categoría, marca o proveedor). **Se ejecutan directamente, sin confirmación** (pedido del usuario, 2026-12-23). El código de confirmación sigue en las herramientas (`confirmar`), pero el proceso principal siempre responde que sí. Para volver a pedir confirmación, alcanza con cambiar ese callback en `src/main/index.ts`.
+- Respuestas: `effort: low`, `max_tokens: 8000`, y el prompt pide 1 a 3 líneas, sin explicar los pasos. En la charla quedan solo las respuestas: los pasos se ven mientras trabaja y después se ocultan.
 - Los precios los calcula siempre el sistema (`src/main/negocio/`), nunca el modelo: contado, lista = contado + 25 % redondeado a $1000, y cuota = lista / 6.
 - Las **reglas del negocio** (Amarok, Alaskan = Frontier, combos de estribos y enganches, etc.) están en la configuración `asistente.reglas` y entran en el prompt.
 - Prompt caching automático: el prompt y las herramientas se cachean, así cada vuelta de la conversación sale más barata.

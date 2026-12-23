@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PedidoConfirmacion } from '../../preload'
 
 type Linea =
   | { tipo: 'usuario'; texto: string }
@@ -17,11 +16,10 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
   const [lineas, setLineas] = useState<Linea[]>([])
   const [texto, setTexto] = useState('')
   const [trabajando, setTrabajando] = useState(false)
-  const [confirmacion, setConfirmacion] = useState<PedidoConfirmacion | null>(null)
   const [hayClave, setHayClave] = useState<boolean | null>(null)
   const [clave, setClave] = useState('')
   const [cambiandoClave, setCambiandoClave] = useState(false)
-  const fondo = useRef<HTMLDivElement>(null)
+  const conversacion = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     window.api.asistente.hayClave().then(setHayClave)
@@ -44,16 +42,14 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
         return ls
       })
     })
-    const off2 = window.api.asistente.alConfirmar(setConfirmacion)
-    return () => {
-      off1()
-      off2()
-    }
+    return () => off1()
   }, [])
 
+  // Baja solo dentro de la conversación (scrollIntoView movía la pantalla entera).
   useEffect(() => {
-    fondo.current?.scrollIntoView({ block: 'end' })
-  }, [lineas, confirmacion])
+    const c = conversacion.current
+    if (c) c.scrollTop = c.scrollHeight
+  }, [lineas, trabajando])
 
   async function enviar(t = texto): Promise<void> {
     const q = t.trim()
@@ -67,14 +63,9 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
       setLineas((ls) => [...ls, { tipo: 'error', texto: String(e) }])
     } finally {
       setTrabajando(false)
-      setConfirmacion(null)
+      // Los pasos ya hechos no quedan en la charla: solo las respuestas (y los errores).
+      setLineas((ls) => ls.filter((l) => l.tipo !== 'paso' || l.estado === 'error'))
     }
-  }
-
-  async function responder(ok: boolean): Promise<void> {
-    if (!confirmacion) return
-    await window.api.asistente.responder(confirmacion.id, ok)
-    setConfirmacion(null)
   }
 
   async function nueva(): Promise<void> {
@@ -142,7 +133,7 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
           <p className="m">Se guarda cifrada en esta PC (con el usuario de Windows): no viaja en la base ni en las copias.</p>
         </div>
       ) : (
-        <div className="conversacion" role="log" aria-live="polite">
+        <div className="conversacion" role="log" aria-live="polite" ref={conversacion}>
           {lineas.length === 0 && (
             <div className="ejemplos">
               <p className="m">Pedime lo que necesites. Por ejemplo:</p>
@@ -164,26 +155,7 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
               </div>
             )
           )}
-          {confirmacion && (
-            <div className="confirmar">
-              <b>{confirmacion.titulo}</b>
-              <ul>
-                {confirmacion.detalle.map((d, i) => (
-                  <li key={i}>{d}</li>
-                ))}
-              </ul>
-              <div className="acciones">
-                <button className="btn principal" onClick={() => responder(true)} autoFocus>
-                  Confirmar
-                </button>
-                <button className="btn" onClick={() => responder(false)}>
-                  Cancelar
-                </button>
-              </div>
-            </div>
-          )}
-          {trabajando && !confirmacion && <div className="paso inicio">Pensando…</div>}
-          <div ref={fondo} />
+          {trabajando && <div className="paso inicio">Pensando…</div>}
         </div>
       )}
 

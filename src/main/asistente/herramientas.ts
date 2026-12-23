@@ -115,7 +115,7 @@ const HERRAMIENTAS = [
   def({
     nombre: 'crear_cliente',
     descripcion:
-      'Da de alta un cliente nuevo. Antes buscalo con buscar_clientes para no duplicarlo. El usuario confirma antes de guardar.',
+      'Da de alta un cliente nuevo. Antes buscalo con buscar_clientes para no duplicarlo.',
     esquema: z.object({
       nombre: z.string().min(1),
       telefono: z.string().optional(),
@@ -159,7 +159,7 @@ const HERRAMIENTAS = [
 
   def({
     nombre: 'agregar_vehiculo',
-    descripcion: 'Agrega un vehículo a un cliente existente. El usuario confirma antes de guardar.',
+    descripcion: 'Agrega un vehículo a un cliente existente.',
     esquema: z.object({
       cliente_id: z.number().int(),
       modelo: z.string().min(1),
@@ -185,7 +185,7 @@ const HERRAMIENTAS = [
       'Crea y guarda un presupuesto. Usá producto_id de buscar_productos; el precio sale solo del catálogo. ' +
       'Para algo que no está en el catálogo, mandá descripcion + precio_contado (solo si el usuario dio el precio). ' +
       'son_opciones=true cuando son alternativas para elegir (no se suman); false cuando es un combo que se suma. ' +
-      'El usuario ve una vista previa y confirma antes de guardar.',
+      'Se guarda directamente.',
     esquema: z.object({
       cliente_id: z.number().int().optional().describe('Si el cliente está cargado'),
       nombre_cliente: z.string().optional().describe('Si no está cargado; vacío = consumidor final'),
@@ -273,7 +273,7 @@ const HERRAMIENTAS = [
     nombre: 'aumentar_precios',
     descripcion:
       'Sube (o baja, con porcentaje negativo) los precios de un grupo de productos: por categoría, marca y/o proveedor. ' +
-      'Aumenta el costo y el precio fijo (o solo uno, según aplicar_a). El usuario ve cuántos productos cambian y confirma. ' +
+      'Aumenta el costo y el precio fijo (o solo uno, según aplicar_a). Se aplica directamente: usala solo si el usuario lo pidió explícitamente. ' +
       'Para actualizar con la lista de precios que mandó un proveedor (archivo), decile que use "Actualizar con lista de precios" en Productos.',
     esquema: z.object({
       porcentaje: z.number().refine((n) => n !== 0 && n > -90 && n < 500, 'Porcentaje fuera de rango').describe('Ej: 8 para +8 %, -5 para bajar 5 %'),
