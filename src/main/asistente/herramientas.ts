@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { leerConfig, precioContado, precioLista, stockActual, valorCuota, type ConfigPrecios } from '../negocio/precios'
 import { crearPresupuesto, resolverItems } from '../negocio/presupuestos'
+import { aplicarAumento, planAumento, type OpcionesAumento } from '../negocio/listas'
+import { coincide, norm } from '../negocio/texto'
 
 /** Pide al usuario que confirme una acción que modifica datos. Devuelve true si la aprueba. */
 export type Confirmar = (accion: { titulo: string; detalle: string[] }) => Promise<boolean>
@@ -18,18 +20,6 @@ interface Herramienta<S extends z.ZodType> {
 
 const def = <S extends z.ZodType>(h: Herramienta<S>): Herramienta<S> => h
 
-const norm = (s: unknown): string =>
-  String(s ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-const coincide = (texto: string, consulta: string): boolean => {
-  const t = norm(texto)
-  return norm(consulta)
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((w) => t.includes(w))
-}
 const pesos = (n: number | null | undefined): string =>
   n == null ? '—' : '$' + Math.round(n).toLocaleString('es-AR')
 
@@ -276,6 +266,53 @@ const HERRAMIENTAS = [
         pagos: db.prepare('SELECT * FROM operacion_pagos WHERE operacion_id = ?').all(operacion_id),
         comprobantes: db.prepare('SELECT tipo_cbte, punto_venta, numero, cae, estado FROM comprobantes WHERE operacion_id = ?').all(operacion_id)
       }
+    }
+  }),
+
+  def({
+    nombre: 'aumentar_precios',
+    descripcion:
+      'Sube (o baja, con porcentaje negativo) los precios de un grupo de productos: por categoría, marca y/o proveedor. ' +
+      'Aumenta el costo y el precio fijo (o solo uno, según aplicar_a). El usuario ve cuántos productos cambian y confirma. ' +
+      'Para actualizar con la lista de precios que mandó un proveedor (archivo), decile que use "Actualizar con lista de precios" en Productos.',
+    esquema: z.object({
+      porcentaje: z.number().refine((n) => n !== 0 && n > -90 && n < 500, 'Porcentaje fuera de rango').describe('Ej: 8 para +8 %, -5 para bajar 5 %'),
+      categoria: z.string().optional().describe('Nombre de la categoría, ej: "Tapas rígidas"'),
+      marca: z.string().optional().describe('Ej: "Steel Tiger"'),
+      proveedor: z.string().optional(),
+      aplicar_a: z.enum(['ambos', 'costo', 'precio']).optional().describe('ambos (por defecto), solo costo o solo precio fijo')
+    }),
+    escribe: true,
+    async ejecutar(db, a, confirmar) {
+      const buscarId = (tabla: 'categorias' | 'proveedores', nombre?: string): number | null => {
+        if (!nombre) return null
+        const filas = db.prepare(`SELECT id, nombre FROM ${tabla}`).all() as { id: number; nombre: string }[]
+        const f = filas.find((x) => norm(x.nombre) === norm(nombre)) ?? filas.find((x) => coincide(x.nombre, nombre))
+        if (!f) throw new Error(`No encontré ${tabla === 'categorias' ? 'la categoría' : 'el proveedor'} "${nombre}". Hay: ${filas.map((x) => x.nombre).join(', ')}`)
+        return f.id
+      }
+      const op: OpcionesAumento = {
+        porcentaje: a.porcentaje,
+        categoriaId: buscarId('categorias', a.categoria),
+        marca: a.marca ?? null,
+        proveedorId: buscarId('proveedores', a.proveedor),
+        aplicarA: a.aplicar_a ?? 'ambos'
+      }
+      const plan = planAumento(db, op)
+      const cambian = plan.filas.filter((f) => f.accion === 'actualizar')
+      if (!cambian.length) return { actualizados: 0, mensaje: 'Ningún producto de ese grupo tiene costo o precio fijo para ajustar.' }
+      const filtro = [a.categoria, a.marca, a.proveedor].filter(Boolean).join(' · ') || 'TODOS los productos'
+      const ok = await confirmar({
+        titulo: `${a.porcentaje > 0 ? 'Subir' : 'Bajar'} ${Math.abs(a.porcentaje)} % los precios`,
+        detalle: [
+          `${filtro}: ${cambian.length} producto${cambian.length === 1 ? '' : 's'}`,
+          ...cambian.slice(0, 4).map((f) => `${f.nombre}: ${pesos(f.contado[0])} → ${pesos(f.contado[1])}`),
+          ...(cambian.length > 4 ? [`y ${cambian.length - 4} más`] : []),
+          ...(plan.resumen.bajoCosto ? [`Atención: ${plan.resumen.bajoCosto} quedarían por debajo del costo con IVA`] : [])
+        ]
+      })
+      if (!ok) return { cancelado: true, mensaje: 'El usuario no confirmó el aumento.' }
+      return aplicarAumento(db, op, cambian.map((f) => f.fila))
     }
   }),
 

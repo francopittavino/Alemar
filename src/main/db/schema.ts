@@ -183,6 +183,39 @@ export const MIGRACIONES: string[] = [
 
   /* 2: reglas del asistente (editables desde Ajustes) */ `
   INSERT INTO config (clave, valor) VALUES ('asistente', json_object('reglas', '${REGLAS_ASISTENTE.replaceAll("'", "''")}'));
+  `,
+  /* 3: listas de precios de proveedores e historial de cambios de precio */ `
+  ALTER TABLE productos ADD COLUMN proveedor_id INTEGER REFERENCES proveedores(id);
+  ALTER TABLE productos ADD COLUMN codigo_proveedor TEXT;   -- si el proveedor usa otro código
+  ALTER TABLE productos ADD COLUMN precio_actualizado TEXT; -- última vez que cambió costo o precio
+  -- Cómo leer la lista de cada proveedor: descuento que le hacen al negocio y si los precios traen IVA.
+  ALTER TABLE proveedores ADD COLUMN bonificacion REAL NOT NULL DEFAULT 0;
+  ALTER TABLE proveedores ADD COLUMN lista_con_iva INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE importaciones (
+    id           INTEGER PRIMARY KEY,
+    fecha        TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    tipo         TEXT NOT NULL,        -- lista / aumento
+    archivo      TEXT,
+    proveedor_id INTEGER REFERENCES proveedores(id),
+    detalle      TEXT,                 -- JSON con las opciones usadas
+    creados      INTEGER NOT NULL DEFAULT 0,
+    actualizados INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE cambios_precio (
+    id             INTEGER PRIMARY KEY,
+    importacion_id INTEGER REFERENCES importaciones(id),
+    producto_id    INTEGER NOT NULL REFERENCES productos(id) ON DELETE CASCADE,
+    fecha          TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    costo_antes    REAL,
+    costo_despues  REAL,
+    fijo_antes     REAL,
+    fijo_despues   REAL,
+    contado_antes  REAL,
+    contado_despues REAL
+  );
+  CREATE INDEX cambios_precio_producto ON cambios_precio(producto_id, fecha);
+  CREATE INDEX productos_codigo_proveedor ON productos(codigo_proveedor);
   `
 ]
 

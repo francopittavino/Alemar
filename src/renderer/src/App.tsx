@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Asistente } from './Asistente'
+import { Productos } from './Productos'
 import logo from './assets/logo-alemar.png'
 
 const SECCIONES = [
@@ -48,6 +49,8 @@ export function App(): React.JSX.Element {
       <main>
         {seccion === 'inicio' ? (
           <Inicio irA={setSeccion} />
+        ) : seccion === 'productos' ? (
+          <Productos />
         ) : (
           <>
             <div className="arriba">

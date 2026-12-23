@@ -1,14 +1,55 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { Asistente } from './asistente'
 import { borrarClave, crearClienteClaude, guardarClave, hayClave } from './asistente/clave'
 import { abrirBase } from './db'
+import { adivinarMapeo, categoriaDelArchivo, leerArchivo, leerTexto, type Tabla } from './importacion/leer'
+import { aplicarAumento, aplicarImportacion, planAumento, planImportacion, type OpcionesAumento, type OpcionesImportacion } from './negocio/listas'
+import {
+  catalogos,
+  crearProveedor,
+  guardarMargenCategoria,
+  guardarProducto,
+  historialPrecios,
+  listarProductos,
+  obtenerProducto,
+  type DatosProducto,
+  type FiltroProductos
+} from './negocio/productos'
+
+// Carpeta de datos alternativa (pruebas, o una segunda instalación en la misma PC).
+if (process.env.ALEMAR_DATOS) app.setPath('userData', process.env.ALEMAR_DATOS)
 
 let db: DatabaseSync
 let asistente: Asistente
 const confirmacionesPendientes = new Map<string, (ok: boolean) => void>()
+// Listas leídas que esperan ser importadas (se guardan acá para no ir y venir con miles de filas).
+const listasAbiertas = new Map<string, { archivo: string; tablas: Tabla[] }>()
+
+function resumenLista(id: string, archivo: string, tablas: Tabla[]): ListaAbierta {
+  return {
+    id,
+    archivo,
+    categoriaSugerida: categoriaDelArchivo(archivo),
+    tablas: tablas.map((t) => ({ nombre: t.nombre, columnas: t.columnas, muestra: t.filas.slice(0, 8), total: t.filas.length, mapeo: adivinarMapeo(t) }))
+  }
+}
+
+export interface ListaAbierta {
+  id: string
+  archivo: string
+  categoriaSugerida: string
+  tablas: { nombre: string; columnas: string[]; muestra: Tabla['filas']; total: number; mapeo: ReturnType<typeof adivinarMapeo> }[]
+}
+
+function tablaAbierta(id: string, hoja: number): { archivo: string; tabla: Tabla } {
+  const l = listasAbiertas.get(id)
+  const tabla = l?.tablas[hoja]
+  if (!l || !tabla) throw new Error('La lista ya no está abierta: volvé a elegir el archivo.')
+  return { archivo: l.archivo, tabla }
+}
 
 function crearVentana(): void {
   const win = new BrowserWindow({
@@ -77,6 +118,51 @@ app.whenReady().then(() => {
   ipcMain.handle('asistente:reiniciar', () => asistente.reiniciar())
   ipcMain.handle('asistente:hayClave', () => hayClave())
   ipcMain.handle('asistente:guardarClave', (_ev, clave: string) => (clave ? guardarClave(clave) : borrarClave()))
+
+  // ---- Productos ----
+  ipcMain.handle('productos:listar', (_e, f: FiltroProductos) => listarProductos(db, f))
+  ipcMain.handle('productos:obtener', (_e, id: number) => obtenerProducto(db, id))
+  ipcMain.handle('productos:guardar', (_e, d: DatosProducto) => guardarProducto(db, d))
+  ipcMain.handle('productos:historial', (_e, id: number) => historialPrecios(db, id))
+  ipcMain.handle('productos:catalogos', () => catalogos(db))
+  ipcMain.handle('categorias:margen', (_e, id: number, margen: number | null) => guardarMargenCategoria(db, id, margen))
+  ipcMain.handle('proveedores:crear', (_e, nombre: string) => crearProveedor(db, nombre))
+
+  // ---- Listas de precios ----
+  ipcMain.handle('listas:abrir', async (ev): Promise<ListaAbierta | null> => {
+    const win = BrowserWindow.fromWebContents(ev.sender)
+    const r = await dialog.showOpenDialog(win!, {
+      title: 'Elegí la lista de precios',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Listas de precios', extensions: ['xlsx', 'xls', 'xlsm', 'ods', 'csv', 'txt', 'pdf'] },
+        { name: 'Todos los archivos', extensions: ['*'] }
+      ]
+    })
+    if (r.canceled || !r.filePaths[0]) return null
+    const leido = await leerArchivo(r.filePaths[0])
+    if (!leido.tablas.length) throw new Error('No encontré filas con código y precio en ese archivo.')
+    const id = randomUUID()
+    listasAbiertas.set(id, leido)
+    return resumenLista(id, leido.archivo, leido.tablas)
+  })
+  ipcMain.handle('listas:pegar', (_e, texto: string): ListaAbierta => {
+    const tablas = leerTexto(texto)
+    if (!tablas.length) throw new Error('No hay filas en lo que pegaste.')
+    const id = randomUUID()
+    listasAbiertas.set(id, { archivo: 'Datos pegados', tablas })
+    return resumenLista(id, 'Datos pegados', tablas)
+  })
+  ipcMain.handle('listas:plan', (_e, id: string, hoja: number, op: OpcionesImportacion) => planImportacion(db, tablaAbierta(id, hoja).tabla, op))
+  ipcMain.handle('listas:aplicar', (_e, id: string, hoja: number, op: OpcionesImportacion, filas: number[] | null) => {
+    const { archivo, tabla } = tablaAbierta(id, hoja)
+    const r = aplicarImportacion(db, tabla, op, filas, archivo)
+    listasAbiertas.delete(id)
+    return r
+  })
+  ipcMain.handle('listas:cerrar', (_e, id: string) => void listasAbiertas.delete(id))
+  ipcMain.handle('precios:planAumento', (_e, op: OpcionesAumento) => planAumento(db, op))
+  ipcMain.handle('precios:aplicarAumento', (_e, op: OpcionesAumento, ids: number[] | null) => aplicarAumento(db, op, ids))
 
   crearVentana()
   app.on('activate', () => {

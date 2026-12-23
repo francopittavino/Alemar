@@ -48,10 +48,25 @@ export function precioContado(db: DatabaseSync, cfg: ConfigPrecios, productoId: 
     }
     return total
   }
+  return calcularContado(cfg, p)
+}
+
+/** Precio contado de un producto simple a partir de sus datos (sin leer la base). */
+export function calcularContado(
+  cfg: ConfigPrecios,
+  p: { costo: number | null; iva: number; margen: number | null; margen_categoria: number | null; precio_fijo: number | null }
+): number | null {
   if (p.precio_fijo != null) return p.precio_fijo
   const margen = p.margen ?? p.margen_categoria
   if (p.costo == null || margen == null) return null
   return redondear(p.costo * (1 + p.iva / 100) * (1 + margen / 100), cfg.redondeo)
+}
+
+/** Contado que corresponde a un precio de lista (el inverso de precioLista, al múltiplo de redondeo). */
+export function contadoDesdeLista(cfg: ConfigPrecios, lista: number): number {
+  const base = Math.floor(lista / (1 + cfg.recargoLista / 100) / cfg.redondeo) * cfg.redondeo
+  for (const c of [base, base + cfg.redondeo, base - cfg.redondeo]) if (c > 0 && precioLista(cfg, c) === lista) return c
+  return Math.round(lista / (1 + cfg.recargoLista / 100) / cfg.redondeo) * cfg.redondeo
 }
 
 export const precioLista = (cfg: ConfigPrecios, contado: number): number =>
