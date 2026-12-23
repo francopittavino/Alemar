@@ -1,0 +1,162 @@
+import Anthropic from '@anthropic-ai/sdk'
+import type { DatabaseSync } from 'node:sqlite'
+import { leerConfig } from '../negocio/precios'
+import { ejecutarHerramienta, ES_ESCRITURA, TOOLS, type Confirmar } from './herramientas'
+
+const MODELO = 'claude-opus-5-5'
+const MAX_VUELTAS = 25
+
+export type EventoAsistente =
+  | { tipo: 'texto'; delta: string }
+  | { tipo: 'herramienta'; nombre: string; estado: 'inicio' | 'ok' | 'error' | 'cancelado'; detalle?: string }
+  | { tipo: 'fin' }
+  | { tipo: 'error'; mensaje: string }
+
+const NOMBRES: Record<string, string> = {
+  buscar_productos: 'Buscando productos',
+  buscar_clientes: 'Buscando clientes',
+  ver_cliente: 'Mirando la ficha del cliente',
+  crear_cliente: 'Creando cliente',
+  agregar_vehiculo: 'Agregando vehículo',
+  crear_presupuesto: 'Armando presupuesto',
+  listar_presupuestos: 'Revisando presupuestos',
+  ver_operacion: 'Mirando la operación',
+  resumen_ventas: 'Calculando ventas'
+}
+
+function sistema(db: DatabaseSync): Anthropic.Beta.Messages.BetaTextBlockParam[] {
+  const negocio = leerConfig<{ nombre: string }>(db, 'negocio')
+  const asistente = leerConfig<{ reglas: string }>(db, 'asistente')
+  const d = new Date()
+  const fecha = d.toLocaleDateString('es-AR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return [
+    {
+      type: 'text',
+      text: `Sos el asistente del sistema de gestión de ${negocio.nombre}, un negocio argentino de accesorios para autos y camionetas (tapas rígidas, lonas, cobertores, estribos, enganches, defensas, barras antivuelco, mariposeros, alfombras, fundas). Te habla el personal del local desde la PC del mostrador.
+
+Podés responder preguntas sobre productos, precios, stock, clientes, presupuestos y ventas, y hacer acciones con tus herramientas: buscar en el catálogo, dar de alta clientes y vehículos, y armar presupuestos completos. Cuando te piden algo que se resuelve con las herramientas, hacelo de punta a punta sin pedir permiso para cada paso; las acciones que guardan datos le muestran al usuario una vista previa para que confirme, así que no hace falta que preguntes "¿lo armo?" antes.
+
+Cómo trabajar:
+- Los datos salen siempre de las herramientas. No inventes productos, precios, stock ni clientes.
+- Para un presupuesto: buscá los productos que sirven para ese vehículo (probá varias búsquedas: el producto, la marca del vehículo, el modelo). Si el cliente está nombrado, buscalo; si existe usá su id, si no poné su nombre sin darlo de alta (salvo que te lo pidan). Después creá el presupuesto.
+- Si algo no está en el catálogo, decilo. Agregalo como ítem escrito a mano solo si el usuario te dio el precio.
+- Si un pedido es ambiguo y elegir mal cambia el resultado (por ejemplo, el año del vehículo define qué producto va), preguntá antes; si no, decidí con criterio y aclaralo en la respuesta.
+- Precios: "contado" es efectivo o transferencia; "lista" es hasta 6 cuotas fijas con tarjeta. Todos con IVA incluido.
+- Respondé en español rioplatense, corto y concreto, en texto plano o con listas simples. Mostrá los precios como $1.234.567.
+
+Reglas del negocio:
+${asistente.reglas}`
+    },
+    { type: 'text', text: `Hoy es ${fecha} (${iso}).` }
+  ]
+}
+
+export class Asistente {
+  private historial: Anthropic.Beta.Messages.BetaMessageParam[] = []
+  private control: AbortController | null = null
+
+  constructor(
+    private db: DatabaseSync,
+    private crearCliente: () => Anthropic
+  ) {}
+
+  reiniciar(): void {
+    this.detener()
+    this.historial = []
+  }
+
+  detener(): void {
+    this.control?.abort()
+  }
+
+  get ocupado(): boolean {
+    return this.control != null
+  }
+
+  async enviar(texto: string, emitir: (e: EventoAsistente) => void, confirmar: Confirmar): Promise<void> {
+    if (this.control) throw new Error('El asistente todavía está trabajando')
+    const control = new AbortController()
+    this.control = control
+    // Trabajamos sobre una copia: si algo falla a mitad de camino, el historial queda como estaba.
+    const mensajes = [...this.historial, { role: 'user' as const, content: texto }]
+    try {
+      const client = this.crearCliente()
+      for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
+        const stream = client.beta.messages.stream(
+          {
+            model: MODELO,
+            max_tokens: 64000,
+            output_config: { effort: 'medium' },
+            betas: ['server-side-fallback-2026-07-01'],
+            fallbacks: 'default',
+            cache_control: { type: 'ephemeral' },
+            system: sistema(this.db),
+            tools: TOOLS,
+            messages: mensajes
+          },
+          { signal: control.signal }
+        )
+        stream.on('text', (delta) => emitir({ tipo: 'texto', delta }))
+        const msg = await stream.finalMessage()
+
+        if (msg.stop_reason === 'refusal') {
+          emitir({ tipo: 'error', mensaje: 'Claude no quiso responder ese pedido. Probá reformularlo.' })
+          return
+        }
+        mensajes.push({ role: 'assistant', content: msg.content })
+
+        if (msg.stop_reason === 'pause_turn') continue
+        const llamadas = msg.content.filter((b): b is Anthropic.Beta.Messages.BetaToolUseBlock => b.type === 'tool_use')
+        if (llamadas.length === 0) {
+          if (msg.stop_reason === 'max_tokens') emitir({ tipo: 'error', mensaje: 'La respuesta quedó cortada por larga.' })
+          break
+        }
+        if (msg.stop_reason === 'max_tokens') {
+          // Un tool_use cortado puede parecer válido: no lo ejecutamos.
+          emitir({ tipo: 'error', mensaje: 'La respuesta quedó cortada; probá con un pedido más chico.' })
+          mensajes.pop()
+          return
+        }
+
+        // Las lecturas pueden ir en paralelo; las escrituras van de a una (cada una pide confirmación).
+        const resultados: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = new Array(llamadas.length)
+        const correr = async (b: Anthropic.Beta.Messages.BetaToolUseBlock, i: number): Promise<void> => {
+          emitir({ tipo: 'herramienta', nombre: NOMBRES[b.name] ?? b.name, estado: 'inicio' })
+          const r = await ejecutarHerramienta(this.db, b.name, b.input, confirmar)
+          const cancelado = r.ok && (r.resultado as { cancelado?: boolean })?.cancelado
+          emitir({
+            tipo: 'herramienta',
+            nombre: NOMBRES[b.name] ?? b.name,
+            estado: !r.ok ? 'error' : cancelado ? 'cancelado' : 'ok',
+            detalle: r.ok ? undefined : r.error
+          })
+          resultados[i] = r.ok
+            ? { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(r.resultado) }
+            : { type: 'tool_result', tool_use_id: b.id, content: r.error, is_error: true }
+        }
+        await Promise.all(llamadas.map((b, i) => (ES_ESCRITURA.has(b.name) ? null : correr(b, i))))
+        for (const [i, b] of llamadas.entries()) if (ES_ESCRITURA.has(b.name)) await correr(b, i)
+        if (control.signal.aborted) return
+        mensajes.push({ role: 'user', content: resultados })
+      }
+      this.historial = mensajes
+      emitir({ tipo: 'fin' })
+    } catch (e) {
+      if (control.signal.aborted) emitir({ tipo: 'error', mensaje: 'Frenado.' })
+      else emitir({ tipo: 'error', mensaje: describirError(e) })
+    } finally {
+      this.control = null
+    }
+  }
+}
+
+function describirError(e: unknown): string {
+  if (e instanceof Anthropic.AuthenticationError) return 'La clave de Claude no es válida. Revisala en Ajustes.'
+  if (e instanceof Anthropic.PermissionDeniedError) return 'La clave de Claude no tiene permiso para usar este modelo.'
+  if (e instanceof Anthropic.RateLimitError) return 'Se llegó al límite de uso de Claude por ahora. Probá en un rato.'
+  if (e instanceof Anthropic.BadRequestError) return 'Claude rechazó el pedido: ' + e.message
+  if (e instanceof Anthropic.APIConnectionError) return 'No hay conexión con Claude. Revisá internet.'
+  if (e instanceof Anthropic.APIError) return `Error de Claude (${e.status}): ${e.message}`
+  return e instanceof Error ? e.message : String(e)
+}

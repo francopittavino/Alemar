@@ -1,5 +1,16 @@
 // Esquema de la base local (SQLite). Cada migración se aplica una sola vez,
 // en orden, y queda registrada en PRAGMA user_version.
+export const REGLAS_ASISTENTE = `- Cada producto es una opción aparte, salvo que pida un combo o "todo junto".
+- Si pide un tipo de producto sin marca, poné todas las opciones que haya para ese vehículo.
+- La caja de la Amarok es la misma en todas las generaciones: sirven las mismas tapas.
+- La Renault Alaskan usa la misma tapa que la Nissan Frontier 2016+.
+- "Defensa baja" es la Steel Tiger (DBN negra, DBI inoxidable). "Talampaya" es la de Bracco.
+- Los estribos van siempre con soportes y los enganches con acople: usá los productos de las categorías "Combos". El estribo, el soporte, el enganche o el acople sueltos van solo si los piden así o si no hay combo para ese vehículo (ahí poné los dos).
+- El enganche ST5 va con acople amortiguado y el ST1 con acople común. "Sin cabezal" es sin acople.
+- Las fundas Coversaxs son universales: sirven para cualquier camioneta.
+- Si no hay stock se ofrece igual, porque se pide al proveedor.
+- La colocación es siempre sin cargo.`
+
 export const MIGRACIONES: string[] = [
   /* 1: estructura inicial */ `
   CREATE TABLE config (
@@ -168,5 +179,10 @@ export const MIGRACIONES: string[] = [
     creado        TEXT NOT NULL DEFAULT (datetime('now','localtime'))
   );
   CREATE UNIQUE INDEX comprobantes_numero ON comprobantes(tipo_cbte, punto_venta, numero) WHERE numero IS NOT NULL;
+  `,
+
+  /* 2: reglas del asistente (editables desde Ajustes) */ `
+  INSERT INTO config (clave, valor) VALUES ('asistente', json_object('reglas', '${REGLAS_ASISTENTE.replaceAll("'", "''")}'));
   `
 ]
+

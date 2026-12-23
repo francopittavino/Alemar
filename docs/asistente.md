@@ -1,0 +1,27 @@
+# Asistente con Claude
+
+Panel a la derecha de todas las pantallas. El vendedor le escribe en lenguaje natural ("presupuesto de tapa rígida para una Hilux 2020, para Juan Pérez") y el asistente busca en el catálogo, encuentra o da de alta al cliente y arma el presupuesto. Además responde preguntas sobre precios, stock, clientes y ventas.
+
+## Cómo funciona
+- **API de mensajes de Claude** (`@anthropic-ai/sdk`), modelo `claude-opus-5-5`, esfuerzo `medium`, con respuesta en streaming. El loop del agente corre en el proceso principal de Electron (`src/main/asistente/index.ts`), así las herramientas leen y escriben directo la base local.
+- **Herramientas** (`src/main/asistente/herramientas.ts`), con entradas validadas con Zod:
+  - Lectura: `buscar_productos`, `buscar_clientes`, `ver_cliente`, `listar_presupuestos`, `ver_operacion`, `resumen_ventas`.
+  - Escritura: `crear_cliente`, `agregar_vehiculo`, `crear_presupuesto`. **Siempre muestran una vista previa y esperan que el usuario toque Confirmar.** Si cancela, el asistente se entera y pregunta qué cambiar.
+- Los precios los calcula siempre el sistema (`src/main/negocio/`), nunca el modelo: contado, lista = contado + 25 % redondeado a $1000, y cuota = lista / 6.
+- Las **reglas del negocio** (Amarok, Alaskan = Frontier, combos de estribos y enganches, etc.) están en la configuración `asistente.reglas` y entran en el prompt.
+- Prompt caching automático: el prompt y las herramientas se cachean, así cada vuelta de la conversación sale más barata.
+- Si el modelo principal rechaza un pedido, se reintenta solo con otro modelo (`fallbacks: "default"`).
+
+## Clave de la API
+- **En la PC del cliente:** el panel pide una clave de la API de Claude la primera vez y la guarda **cifrada con DPAPI de Windows** (`safeStorage`) en `%APPDATA%/alemar/claude.key`. No queda en la base ni en el repo.
+- **En desarrollo:** si no hay clave guardada, usa las credenciales del entorno (`ant auth login` o `ANTHROPIC_API_KEY`).
+- La clave se saca de una cuenta de la **Claude Console** (platform.claude.com), con crédito cargado. Lo ideal es que sea una cuenta a nombre del cliente, así el consumo se le factura a él.
+
+## Costo aproximado
+Claude Opus 5.5 cuesta USD 4 por millón de tokens de entrada y USD 20 por millón de salida; lo cacheado sale USD 0,20 por millón. Armar un presupuesto suele llevar entre 3 y 6 vueltas, del orden de algunos centavos de dólar. Para bajar el costo se puede cambiar a Sonnet 5.5 o Haiku 5.5.
+
+## Próximos pasos
+- Pasar un presupuesto a venta y **facturarlo con ARCA** desde el asistente (con confirmación).
+- Generar la imagen o el PDF del presupuesto y el texto para WhatsApp.
+- Usar el equipamiento de cada vehículo para sugerir lo que le falta.
+- Pantalla de Ajustes para editar las reglas y la clave.

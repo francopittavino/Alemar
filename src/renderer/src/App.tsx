@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Asistente } from './Asistente'
 import logo from './assets/logo-alemar.png'
 
 const SECCIONES = [
@@ -22,6 +23,7 @@ type Info = Awaited<ReturnType<Window['api']['info']>>
 export function App(): React.JSX.Element {
   const [seccion, setSeccion] = useState<Seccion>('inicio')
   const [info, setInfo] = useState<Info | null>(null)
+  const [asistente, setAsistente] = useState(true)
 
   useEffect(() => {
     window.api.info().then(setInfo)
@@ -30,7 +32,7 @@ export function App(): React.JSX.Element {
   const titulo = SECCIONES.find(([k]) => k === seccion)![1]
 
   return (
-    <div className="app">
+    <div className={asistente ? 'app con-asistente' : 'app'}>
       <nav className="lateral" aria-label="Secciones">
         <img src={logo} alt="Alemar Accesorios" />
         {SECCIONES.map(([k, t]) => (
@@ -38,6 +40,9 @@ export function App(): React.JSX.Element {
             {t}
           </button>
         ))}
+        <button className="abrir-asistente" aria-pressed={asistente} onClick={() => setAsistente((a) => !a)}>
+          ✦ Asistente
+        </button>
         <div className="pie">{info ? `v${info.version} · ${info.productos} productos` : 'Cargando…'}</div>
       </nav>
       <main>
@@ -52,6 +57,7 @@ export function App(): React.JSX.Element {
           </>
         )}
       </main>
+      {asistente && <Asistente onCerrar={() => setAsistente(false)} />}
     </div>
   )
 }

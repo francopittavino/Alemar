@@ -33,3 +33,18 @@ Emisor: **Responsable Inscripto**. Web service: **WSFEv1** (factura electrónica
 - [ ] Certificado de **homologación** (o generarlo juntos con clave fiscal: "WSASS - Autogestión Certificados Homologación").
 - [ ] Certificado de **producción** asociado al servicio "Facturación electrónica" (relación del CUIT con el computador fiscal).
 - [ ] Número de **punto de venta** dado de alta como "RECE - Web Services" (no puede ser el de Comprobantes en línea).
+
+## Pasos para el cliente (con clave fiscal, nivel 3 o más)
+
+> Conviene hacerlo juntos en una videollamada compartiendo pantalla. **La clave fiscal no se manda nunca por chat ni por mail.**
+
+1. **Punto de venta para Web Services.** En *Administración de puntos de venta y domicilios* → *A/B/M de puntos de venta* → *Agregar*. Elegir el sistema **"Factura Electrónica - Monotributo / Responsable Inscripto - Web Services"** (RECE). Anotar el número; tiene que ser uno nuevo, distinto del que usan en Comprobantes en línea o en otro sistema.
+2. **Pedido de certificado (CSR).** Lo generamos nosotros en la PC del local; la clave privada **nunca sale de esa PC**:
+   ```
+   openssl genrsa -out alemar.key 2048
+   openssl req -new -key alemar.key -subj "/C=AR/O=Alemar Accesorios/CN=alemar-sistema/serialNumber=CUIT <CUIT>" -out alemar.csr
+   ```
+3. **Certificado de producción.** En *Administración de Certificados Digitales* (si no aparece, se adhiere en *Administrador de Relaciones de Clave Fiscal → Adherir servicio*): *Agregar alias* (ej. `alemar-sistema`), subir el `alemar.csr` y descargar el `.crt`.
+4. **Autorizar el certificado para facturar.** En *Administrador de Relaciones de Clave Fiscal* → *Nueva relación* → buscar *ARCA → WebServices → Facturación Electrónica* → en *Representante* elegir el computador fiscal con el alias del paso 3 → *Confirmar*.
+5. **Homologación (pruebas).** Adherir el servicio **"WSASS - Autogestión Certificados Homologación"**. Ahí se crea otro certificado con un CSR (puede ser el mismo) y se le da acceso al servicio `wsfe`. Así probamos sin emitir facturas reales.
+6. **Datos para imprimir en la factura:** razón social, domicilio comercial, número de Ingresos Brutos (Entre Ríos / ATER) y fecha de inicio de actividades.

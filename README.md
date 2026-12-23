@@ -17,11 +17,14 @@ La base de datos se crea sola en `%APPDATA%/alemar/alemar.db`.
 
 ## Documentación
 - [Relevamiento del prototipo y del material del cliente](docs/relevamiento-prototipo.md)
-- [Plan de facturación ARCA](docs/arca.md)
+- [Plan de facturación ARCA y pasos para el cliente](docs/arca.md)
+- [Asistente con Claude](docs/asistente.md)
 
 ## Estructura
 ```
-src/main/       proceso principal: ventana, base de datos, ARCA (próximamente)
+src/main/       proceso principal: ventana, base de datos, asistente, ARCA (próximamente)
+src/main/negocio/   reglas de precios, stock y presupuestos (las usan las pantallas y el asistente)
+src/main/asistente/ agente de Claude: loop, herramientas y clave cifrada
 src/preload/    puente seguro entre la interfaz y el proceso principal
 src/renderer/   interfaz (React)
 ```
