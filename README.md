@@ -21,6 +21,7 @@ La base de datos se crea sola en `%APPDATA%/alemar/alemar.db`. Para probar con o
 - [Asistente con Claude](docs/asistente.md)
 - [Listas de precios de proveedores y aumentos](docs/listas-de-precios.md)
 - [Ventas, presupuestos y compras](docs/ventas-y-presupuestos.md)
+- [Clientes, proveedores, caja e informes](docs/clientes-caja-informes.md)
 - [Guía ARCA para el cliente (PDF)](docs/cliente/Guia-ARCA-Alemar.pdf)
 
 ## Estructura

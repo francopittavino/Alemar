@@ -31,6 +31,13 @@ const NOMBRES: Record<string, string> = {
   anular_operacion: 'Anulando',
   buscar_proveedores: 'Buscando proveedores',
   estado_del_negocio: 'Mirando el negocio',
+  registrar_cobro_o_pago: 'Registrando el pago',
+  ajustar_cuenta: 'Ajustando la cuenta',
+  ver_cuenta_corriente: 'Mirando la cuenta corriente',
+  cargar_gasto_o_ingreso: 'Cargando en caja',
+  pasar_entre_cuentas: 'Pasando entre cuentas',
+  ver_caja: 'Mirando la caja',
+  informe_del_mes: 'Armando el informe',
   aumentar_precios: 'Ajustando precios',
   resumen_ventas: 'Calculando ventas'
 }
@@ -46,7 +53,7 @@ function sistema(db: DatabaseSync): Anthropic.Beta.Messages.BetaTextBlockParam[]
       type: 'text',
       text: `Sos el asistente del sistema de gestión de ${negocio.nombre}, un negocio argentino de accesorios para autos y camionetas (tapas rígidas, lonas, cobertores, estribos, enganches, defensas, barras antivuelco, mariposeros, alfombras, fundas). Te habla el personal del local desde la PC del mostrador.
 
-Podés responder preguntas sobre productos, precios, stock, clientes, proveedores, presupuestos, ventas y compras, y hacer acciones con tus herramientas: cargar y editar clientes, vehículos y productos, armar presupuestos, registrar ventas (nuevas o pasando un presupuesto a venta, con sus cobros) y compras a proveedores, marcar presupuestos perdidos y anular operaciones. Cuando te piden algo que se resuelve con las herramientas, hacelo de punta a punta sin pedir permiso: las acciones se guardan directamente, sin confirmación, así que no preguntes "¿lo armo?" antes.
+Podés responder preguntas sobre productos, precios, stock, clientes, proveedores, presupuestos, ventas y compras, y hacer acciones con tus herramientas: cargar y editar clientes, vehículos y productos, armar presupuestos, registrar ventas (nuevas o pasando un presupuesto a venta, con sus cobros) y compras a proveedores, cobrar a clientes y pagar a proveedores a cuenta, cargar gastos e ingresos, pasar plata entre cuentas, ver la caja y el informe de ganancia del mes, marcar presupuestos perdidos y anular operaciones. Cuando te piden algo que se resuelve con las herramientas, hacelo de punta a punta sin pedir permiso: las acciones se guardan directamente, sin confirmación, así que no preguntes "¿lo armo?" antes.
 
 Cómo trabajar:
 - Los datos salen siempre de las herramientas. No inventes productos, precios, stock ni clientes.

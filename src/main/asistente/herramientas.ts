@@ -22,6 +22,7 @@ import {
   type PagoOperacion
 } from '../negocio/operaciones'
 import { crearProveedor, guardarProducto, obtenerProducto } from '../negocio/productos'
+import * as cuentas from '../negocio/cuentas'
 
 /** Pide al usuario que confirme una acción que modifica datos. Devuelve true si la aprueba. */
 export type Confirmar = (accion: { titulo: string; detalle: string[] }) => Promise<boolean>
@@ -535,6 +536,111 @@ const HERRAMIENTAS = [
     escribe: false,
     ejecutar(db, { texto }) {
       return buscarProveedores(db, texto, 15)
+    }
+  }),
+
+  def({
+    nombre: 'registrar_cobro_o_pago',
+    descripcion:
+      'Cobro de un cliente (lado=cliente) o pago a un proveedor (lado=proveedor) a cuenta de su saldo, fuera de una venta o compra. ' +
+      'pagos: medio por nombre; si hay un solo pago sin importe, cubre todo el saldo. Lo cobrado con tarjeta entra con la comisión descontada.',
+    esquema: z.object({
+      lado: z.enum(['cliente', 'proveedor']),
+      id: z.number().int().describe('cliente_id o proveedor_id'),
+      pagos: z.array(z.object({ medio: z.string(), importe: z.number().positive().optional() })).min(1),
+      nota: z.string().optional(),
+      fecha: FECHA.optional()
+    }),
+    escribe: true,
+    ejecutar(db, m) {
+      const saldo = m.lado === 'cliente' ? saldoCliente(db, m.id) : cuentas.cuentaCorriente(db, 'proveedor', m.id).saldo
+      if (m.pagos.length === 1 && m.pagos[0].importe == null && !(saldo > 0)) throw new Error('No tiene saldo pendiente: indicá el importe.')
+      const r = cuentas.registrarMovimiento(db, { lado: m.lado, id: m.id, fecha: m.fecha ?? hoy(), nota: m.nota ?? null, pagos: pagosDe(db, m.pagos, saldo) })
+      return { ...r, saldo_antes: saldo, saldo_ahora: cuentas.cuentaCorriente(db, m.lado, m.id).saldo }
+    }
+  }),
+
+  def({
+    nombre: 'ajustar_cuenta',
+    descripcion: 'Ajuste o nota de crédito en la cuenta de un cliente o proveedor: importe negativo baja lo que debe, positivo lo sube. No mueve plata ni stock. Solo si el usuario lo pidió.',
+    esquema: z.object({ lado: z.enum(['cliente', 'proveedor']), id: z.number().int(), importe: z.number(), motivo: z.string().min(1), fecha: FECHA.optional() }),
+    escribe: true,
+    ejecutar(db, a) {
+      const r = cuentas.registrarAjusteCuenta(db, { lado: a.lado, id: a.id, fecha: a.fecha ?? hoy(), importe: a.importe, nota: a.motivo })
+      return { ...r, saldo_ahora: cuentas.cuentaCorriente(db, a.lado, a.id).saldo }
+    }
+  }),
+
+  def({
+    nombre: 'ver_cuenta_corriente',
+    descripcion: 'Movimientos y saldo de la cuenta corriente de un cliente o proveedor (últimos 30).',
+    esquema: z.object({ lado: z.enum(['cliente', 'proveedor']), id: z.number().int() }),
+    escribe: false,
+    ejecutar(db, { lado, id }) {
+      const cc = cuentas.cuentaCorriente(db, lado, id)
+      return { ...cc, movimientos: cc.movimientos.slice(-30) }
+    }
+  }),
+
+  def({
+    nombre: 'cargar_gasto_o_ingreso',
+    descripcion:
+      'Carga un gasto del negocio (alquiler, sueldos, servicios, impuestos, fletes, publicidad, retiro de socios…) o un ingreso que no es venta. ' +
+      'cuenta: de dónde sale / dónde entra la plata (Caja = efectivo, Banco, Mercado Pago…). Por defecto Caja.',
+    esquema: z.object({
+      tipo: z.enum(['gasto', 'ingreso']),
+      rubro: z.string().min(1),
+      importe: z.number().positive(),
+      cuenta: z.string().optional(),
+      nota: z.string().optional(),
+      fecha: FECHA.optional()
+    }),
+    escribe: true,
+    ejecutar(db, g) {
+      const lista = cuentas.cuentasCaja(db).map((c) => c.cuenta)
+      const cuenta = g.cuenta ? (lista.find((c) => norm(c) === norm(g.cuenta!)) ?? lista.find((c) => coincide(c, g.cuenta!))) : 'Caja'
+      if (!cuenta) throw new Error(`No hay una cuenta "${g.cuenta}". Hay: ${lista.join(', ')}`)
+      const rubro = cuentas.rubros(db, g.tipo).find((r) => norm(r) === norm(g.rubro)) ?? g.rubro
+      return cuentas.registrarGastoIngreso(db, { tipo: g.tipo, fecha: g.fecha ?? hoy(), rubro, cuenta, importe: g.importe, nota: g.nota ?? null })
+    }
+  }),
+
+  def({
+    nombre: 'pasar_entre_cuentas',
+    descripcion: 'Pasa plata de una cuenta a otra (ej: depositar efectivo de Caja en Banco).',
+    esquema: z.object({ desde: z.string(), hacia: z.string(), importe: z.number().positive(), nota: z.string().optional(), fecha: FECHA.optional() }),
+    escribe: true,
+    ejecutar(db, p) {
+      const lista = cuentas.cuentasCaja(db).map((c) => c.cuenta)
+      const buscar = (n: string): string => {
+        const c = lista.find((x) => norm(x) === norm(n)) ?? lista.find((x) => coincide(x, n))
+        if (!c) throw new Error(`No hay una cuenta "${n}". Hay: ${lista.join(', ')}`)
+        return c
+      }
+      return cuentas.registrarPase(db, { fecha: p.fecha ?? hoy(), desde: buscar(p.desde), hacia: buscar(p.hacia), importe: p.importe, nota: p.nota ?? null })
+    }
+  }),
+
+  def({
+    nombre: 'ver_caja',
+    descripcion: 'Saldo de cada cuenta (Caja/efectivo, Banco, Mercado Pago…) y, si se pasan fechas, los movimientos de ese período.',
+    esquema: z.object({ desde: FECHA.optional(), hasta: FECHA.optional(), cuenta: z.string().optional() }),
+    escribe: false,
+    ejecutar(db, f) {
+      const saldos = cuentas.cuentasCaja(db)
+      if (!f.desde) return { saldos }
+      const m = cuentas.movimientosCaja(db, { desde: f.desde, hasta: f.hasta ?? f.desde, cuenta: f.cuenta ?? null })
+      return { saldos, entradas: m.entradas, salidas: m.salidas, movimientos: m.movimientos.slice(0, 60) }
+    }
+  }),
+
+  def({
+    nombre: 'informe_del_mes',
+    descripcion: 'Resultado de un mes: vendido, IVA, costo, comisiones, gastos, ganancia y margen; gastos por rubro, ventas por categoría, lo más vendido y los últimos 6 meses.',
+    esquema: z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/).describe('YYYY-MM') }),
+    escribe: false,
+    ejecutar(db, { mes }) {
+      return cuentas.informeMes(db, mes)
     }
   }),
 

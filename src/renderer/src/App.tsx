@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DatosOperacion, ResumenInicio } from '../../preload'
 import { Asistente } from './Asistente'
+import { Caja } from './Caja'
+import { Cuentas } from './Cuentas'
+import { Informes } from './Informes'
 import { fecha, pesos } from './comun'
 import { Editor } from './Editor'
 import { DetalleOperacion, ListaOperaciones } from './Operaciones'
@@ -82,6 +85,10 @@ export function App(): React.JSX.Element {
   else if (seccion === 'ventas') contenido = <ListaOperaciones key="v" tipo="venta" onNuevo={() => nuevo('venta')} {...listaProps} />
   else if (seccion === 'inicio') contenido = <Inicio irA={ir} nuevo={nuevo} abrir={setAbierta} />
   else if (seccion === 'productos') contenido = <Productos />
+  else if (seccion === 'clientes') contenido = <Cuentas key="cl" lado="cliente" onAbrirOperacion={setAbierta} />
+  else if (seccion === 'proveedores') contenido = <Cuentas key="pr" lado="proveedor" onAbrirOperacion={setAbierta} />
+  else if (seccion === 'caja') contenido = <Caja onAbrirOperacion={setAbierta} />
+  else if (seccion === 'informes') contenido = <Informes />
   else
     contenido = (
       <>
@@ -107,7 +114,7 @@ export function App(): React.JSX.Element {
         <div className="pie">{info ? `v${info.version} · ${info.productos} productos` : 'Cargando…'}</div>
       </nav>
       <main>{contenido}</main>
-      {(seccion === 'inicio' || desdeAsistente) && abierta != null && (
+      {(['inicio', 'clientes', 'proveedores', 'caja'].includes(seccion) || desdeAsistente) && abierta != null && (
         <DetalleOperacion
           id={abierta}
           onCerrar={() => {
@@ -178,7 +185,7 @@ function Inicio({
         <div>
           <small>En efectivo</small>
           <b>{pesos(r?.efectivo ?? 0)}</b>
-          <small>Ventas − compras en Caja</small>
+          <small>Saldo de la cuenta Caja</small>
         </div>
       </div>
       <div className="dos">

@@ -20,6 +20,9 @@ export type { ClienteBuscado, DatosOperacion, FiltroOperaciones, MedioPago, Oper
 
 export type { Catalogos, DatosProducto, FiltroProductos, ListaAbierta, OpcionesAumento, OpcionesImportacion, Plan, ProductoListado }
 
+import type * as C from '../main/negocio/cuentas'
+export type { C as Cuentas }
+
 export interface PedidoConfirmacion {
   id: string
   titulo: string
@@ -48,6 +51,43 @@ const api = {
     catalogos: (): Promise<Catalogos> => ipcRenderer.invoke('productos:catalogos'),
     margenCategoria: (id: number, margen: number | null): Promise<void> => ipcRenderer.invoke('categorias:margen', id, margen),
     crearProveedor: (nombre: string): Promise<number> => ipcRenderer.invoke('proveedores:crear', nombre)
+  },
+
+  clientes: {
+    listar: (f: C.FiltroCuentas): Promise<C.ClienteListado[]> => ipcRenderer.invoke('clientes:listar', f),
+    obtener: (id: number): Promise<C.DatosCliente> => ipcRenderer.invoke('clientes:obtener', id),
+    guardar: (d: C.DatosCliente): Promise<number> => ipcRenderer.invoke('clientes:guardar', d),
+    baja: (id: number, baja: boolean): Promise<void> => ipcRenderer.invoke('clientes:baja', id, baja)
+  },
+
+  proveedores: {
+    listar: (f: C.FiltroCuentas): Promise<C.ProveedorListado[]> => ipcRenderer.invoke('proveedores:listar', f),
+    obtener: (id: number): Promise<C.DatosProveedor> => ipcRenderer.invoke('proveedores:obtener', id),
+    guardar: (d: C.DatosProveedor): Promise<number> => ipcRenderer.invoke('proveedores:guardar', d),
+    baja: (id: number, baja: boolean): Promise<void> => ipcRenderer.invoke('proveedores:baja', id, baja)
+  },
+
+  cuentas: {
+    corriente: (lado: C.Lado, id: number): Promise<ReturnType<typeof C.cuentaCorriente>> => ipcRenderer.invoke('cuentas:corriente', lado, id),
+    movimiento: (d: C.DatosMovimiento): Promise<{ id: number; numero: number }> => ipcRenderer.invoke('cuentas:movimiento', d),
+    ajuste: (d: { lado: C.Lado; id: number; fecha: string; importe: number; nota: string }): Promise<{ id: number; numero: number }> =>
+      ipcRenderer.invoke('cuentas:ajuste', d),
+    whatsapp: (lado: C.Lado, id: number): Promise<string> => ipcRenderer.invoke('cuentas:whatsapp', lado, id)
+  },
+
+  caja: {
+    cuentas: (): Promise<{ cuenta: string; saldo: number }[]> => ipcRenderer.invoke('caja:cuentas'),
+    movimientos: (f: { desde: string; hasta: string; cuenta?: string | null }): Promise<ReturnType<typeof C.movimientosCaja>> =>
+      ipcRenderer.invoke('caja:movimientos', f),
+    rubros: (tipo: 'gasto' | 'ingreso'): Promise<string[]> => ipcRenderer.invoke('caja:rubros', tipo),
+    gastoIngreso: (d: Parameters<typeof C.registrarGastoIngreso>[1]): Promise<{ id: number; numero: number }> => ipcRenderer.invoke('caja:gastoIngreso', d),
+    pase: (d: Parameters<typeof C.registrarPase>[1]): Promise<{ id: number; numero: number }> => ipcRenderer.invoke('caja:pase', d),
+    arqueo: (d: Parameters<typeof C.registrarArqueo>[1]): Promise<{ diferencia: number }> => ipcRenderer.invoke('caja:arqueo', d),
+    anular: (id: number, anular: boolean): Promise<void> => ipcRenderer.invoke('caja:anular', id, anular)
+  },
+
+  informes: {
+    mes: (mes: string): Promise<C.Informe> => ipcRenderer.invoke('informes:mes', mes)
   },
 
   fotos: {

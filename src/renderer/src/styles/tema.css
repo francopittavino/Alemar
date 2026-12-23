@@ -294,3 +294,32 @@ main { container-type: inline-size; }
 .asistente .pregunta .opciones .btn:hover { border-color: var(--naranja); }
 .asistente .pregunta .otra { display: flex; gap: 6px; }
 .asistente .pregunta .otra input { flex: 1; min-width: 0; }
+
+/* Clientes, proveedores, caja e informes */
+.filtros .check, .formulario .check { display: flex; flex-direction: row; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.cc-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.cc-cab > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.cc-cab small { color: var(--gris); }
+.cc-cab b { font-size: 30px; font-weight: 800; font-style: italic; font-variant-numeric: tabular-nums; }
+.cc-cab .acciones-detalle { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 560px; }
+.detalle-mov { max-width: 360px; font-size: 13px; }
+tr.anulada td { color: var(--gris); text-decoration: line-through; }
+tr.anulada td:last-child, tr.anulada .estado { text-decoration: none; }
+.btn.peligro { background: var(--mal); border-color: var(--mal); color: #fff; }
+.en-linea.vehiculo input:first-child { flex: 2; }
+.en-linea.vehiculo input { flex: 1; min-width: 0; }
+.bien { color: var(--ok); }
+.cuentas-caja { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.cuentas-caja > div { border: 1px solid var(--linea); border-radius: var(--radio); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.cuentas-caja > div.elegida { border-color: var(--naranja); box-shadow: 0 0 0 1px var(--naranja); }
+.cuentas-caja b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cuentas-caja .total { background: var(--negro); color: #fff; border-color: var(--negro); justify-content: center; }
+.cuentas-caja .total span { font-size: 13px; opacity: .8; }
+.resultado tr.sub td, .resultado tr.total td { font-weight: 800; border-top: 2px solid var(--negro); }
+.resultado tr.total td { font-size: 18px; font-style: italic; color: var(--naranja); }
+.barra-celda { position: relative; padding: 2px 6px; font-variant-numeric: tabular-nums; }
+.barra-celda span { position: absolute; inset: 0 auto 0 0; background: var(--naranja-suave); border-radius: 4px; z-index: -1; }
+.barra-celda { z-index: 0; }
+tr.actual td { font-weight: 700; }
+.arriba label.en-linea, .filtros label.en-linea { display: flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.dos section > table + h2, .dos section > .vacio + h2 { margin-top: 26px; }

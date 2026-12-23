@@ -7,6 +7,7 @@ import { Asistente } from './asistente'
 import { borrarClave, crearClienteClaude, guardarClave, hayClave } from './asistente/clave'
 import { abrirBase } from './db'
 import { copiarImagen, nombreArchivo, renderizar } from './documentos'
+import * as cuentas from './negocio/cuentas'
 import { agregarFotos, fotosDe, quitarFoto, registrarEsquemaFotos, servirFotos } from './fotos'
 import {
   anularOperacion,
@@ -192,6 +193,34 @@ app.whenReady().then(() => {
   ipcMain.handle('ops:inicio', () => resumenInicio(db))
   ipcMain.handle('clientes:buscar', (_e, texto: string) => buscarClientes(db, texto))
   ipcMain.handle('clientes:crearRapido', (_e, d: { nombre: string; telefono?: string; vehiculo?: string }) => crearClienteRapido(db, d))
+
+  // ---- Clientes, proveedores y cuentas corrientes ----
+  ipcMain.handle('clientes:listar', (_e, f: cuentas.FiltroCuentas) => cuentas.listarClientes(db, f))
+  ipcMain.handle('clientes:obtener', (_e, id: number) => cuentas.obtenerCliente(db, id))
+  ipcMain.handle('clientes:guardar', (_e, d: cuentas.DatosCliente) => cuentas.guardarCliente(db, d))
+  ipcMain.handle('clientes:baja', (_e, id: number, baja: boolean) => cuentas.bajaCliente(db, id, baja))
+  ipcMain.handle('proveedores:listar', (_e, f: cuentas.FiltroCuentas) => cuentas.listarProveedores(db, f))
+  ipcMain.handle('proveedores:obtener', (_e, id: number) => cuentas.obtenerProveedor(db, id))
+  ipcMain.handle('proveedores:guardar', (_e, d: cuentas.DatosProveedor) => cuentas.guardarProveedor(db, d))
+  ipcMain.handle('proveedores:baja', (_e, id: number, baja: boolean) => cuentas.bajaProveedor(db, id, baja))
+  ipcMain.handle('cuentas:corriente', (_e, lado: cuentas.Lado, id: number) => cuentas.cuentaCorriente(db, lado, id))
+  ipcMain.handle('cuentas:movimiento', (_e, d: cuentas.DatosMovimiento) => cuentas.registrarMovimiento(db, d))
+  ipcMain.handle('cuentas:ajuste', (_e, d: Parameters<typeof cuentas.registrarAjusteCuenta>[1]) => cuentas.registrarAjusteCuenta(db, d))
+  ipcMain.handle('cuentas:whatsapp', async (_e, lado: cuentas.Lado, id: number) => {
+    const t = cuentas.resumenCuentaWhatsApp(db, lado, id)
+    await clipboard.writeText(t)
+    return t
+  })
+
+  // ---- Caja e informes ----
+  ipcMain.handle('caja:cuentas', () => cuentas.cuentasCaja(db))
+  ipcMain.handle('caja:movimientos', (_e, f: Parameters<typeof cuentas.movimientosCaja>[1]) => cuentas.movimientosCaja(db, f))
+  ipcMain.handle('caja:rubros', (_e, tipo: 'gasto' | 'ingreso') => cuentas.rubros(db, tipo))
+  ipcMain.handle('caja:gastoIngreso', (_e, d: Parameters<typeof cuentas.registrarGastoIngreso>[1]) => cuentas.registrarGastoIngreso(db, d))
+  ipcMain.handle('caja:pase', (_e, d: Parameters<typeof cuentas.registrarPase>[1]) => cuentas.registrarPase(db, d))
+  ipcMain.handle('caja:arqueo', (_e, d: Parameters<typeof cuentas.registrarArqueo>[1]) => cuentas.registrarArqueo(db, d))
+  ipcMain.handle('caja:anular', (_e, id: number, anular: boolean) => cuentas.anularMovimiento(db, id, anular))
+  ipcMain.handle('informes:mes', (_e, mes: string) => cuentas.informeMes(db, mes))
 
   // ---- Listas de precios ----
   ipcMain.handle('listas:abrir', async (ev): Promise<ListaAbierta | null> => {
