@@ -268,3 +268,14 @@ main { container-type: inline-size; }
   .editor-datos { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; }
   .editor-datos .pagos { grid-column: 1 / -1; }
 }
+
+/* Tarjeta de presupuesto en la charla del asistente */
+.tarjeta-op { align-self: stretch; background: #fff; border: 2px solid var(--negro); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.tarjeta-op .cab { display: flex; flex-direction: column; }
+.tarjeta-op .cab b { font-style: italic; font-weight: 800; font-size: 16px; }
+.tarjeta-op ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tarjeta-op li { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--linea); padding-top: 6px; }
+.tarjeta-op .precios { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tarjeta-op .precios small, .tarjeta-op .total small { color: var(--gris); }
+.tarjeta-op .total { background: var(--naranja-suave); border-radius: 8px; padding: 6px 8px; }
+.tarjeta-op .acciones { display: flex; gap: 6px; flex-wrap: wrap; }

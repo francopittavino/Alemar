@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import type { OperacionCompleta } from '../../preload'
+import { mensajeError, pesos } from './comun'
 
 type Linea =
   | { tipo: 'usuario'; texto: string }
   | { tipo: 'claude'; texto: string }
   | { tipo: 'paso'; texto: string; estado: 'inicio' | 'ok' | 'error' | 'cancelado' }
   | { tipo: 'error'; texto: string }
+  | { tipo: 'operacion'; id: number }
 
 const EJEMPLOS = [
   'Presupuesto de tapa rígida para una Hilux 2020, para Juan Pérez',
@@ -12,7 +15,7 @@ const EJEMPLOS = [
   '¿Cuánto vendimos este mes?'
 ]
 
-export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Element {
+export function Asistente({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir: (id: number) => void }): React.JSX.Element {
   const [lineas, setLineas] = useState<Linea[]>([])
   const [texto, setTexto] = useState('')
   const [trabajando, setTrabajando] = useState(false)
@@ -39,6 +42,7 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
           return [...ls, { tipo: 'paso', texto, estado: e.estado }]
         }
         if (e.tipo === 'error') return [...ls, { tipo: 'error', texto: e.mensaje }]
+        if (e.tipo === 'operacion') return [...ls, { tipo: 'operacion', id: e.id }]
         return ls
       })
     })
@@ -145,7 +149,9 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
             </div>
           )}
           {lineas.map((l, i) =>
-            l.tipo === 'paso' ? (
+            l.tipo === 'operacion' ? (
+              <TarjetaOperacion key={i} id={l.id} onAbrir={onAbrir} />
+            ) : l.tipo === 'paso' ? (
               <div key={i} className={`paso ${l.estado}`}>
                 {l.estado === 'inicio' ? '…' : l.estado === 'ok' ? '✓' : l.estado === 'cancelado' ? '–' : '✕'} {l.texto}
               </div>
@@ -191,5 +197,72 @@ export function Asistente({ onCerrar }: { onCerrar: () => void }): React.JSX.Ele
         )}
       </form>
     </aside>
+  )
+}
+
+/** Presupuesto (o venta) que armó el asistente, a la vista en la charla. */
+function TarjetaOperacion({ id, onAbrir }: { id: number; onAbrir: (id: number) => void }): React.JSX.Element {
+  const [o, setO] = useState<OperacionCompleta | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  useEffect(() => {
+    window.api.ops.obtener(id).then(setO, (e) => setAviso(mensajeError(e)))
+  }, [id])
+  if (!o) return <div className="tarjeta-op">{aviso ?? 'Cargando…'}</div>
+  const t = o.totales
+  const hacer = async (fn: () => Promise<unknown>, ok: string): Promise<void> => {
+    try {
+      await fn()
+      setAviso(ok)
+    } catch (e) {
+      setAviso(mensajeError(e))
+    }
+  }
+  return (
+    <div className="tarjeta-op">
+      <div className="cab">
+        <b>
+          {o.tipo === 'presupuesto' ? 'Presupuesto' : 'Venta'} N° {o.numero}
+        </b>
+        <span className="m">{[o.nombre, o.vehiculo].filter(Boolean).join(' · ')}</span>
+      </div>
+      <ul>
+        {t.items.map((i, k) => (
+          <li key={k}>
+            <span>
+              {!t.sumar && <b>{k + 1}. </b>}
+              {i.cantidad !== 1 ? `${i.cantidad} × ` : ''}
+              {i.descripcion}
+            </span>
+            <span className="precios">
+              <b>{pesos(i.contado_total)}</b>
+              <small>
+                lista {pesos(i.lista_total)} · {t.cuotas}×{pesos(i.cuota)}
+              </small>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {t.sumar && t.items.length > 1 && (
+        <div className="total">
+          Total contado <b>{pesos(t.total_contado)}</b>
+          <small>
+            {' '}
+            · lista {pesos(t.total_lista)} · {t.cuotas}×{pesos(t.cuota)}
+          </small>
+        </div>
+      )}
+      <div className="acciones">
+        <button className="btn chico principal" onClick={() => onAbrir(o.id)}>
+          Abrir
+        </button>
+        <button className="btn chico" onClick={() => hacer(() => window.api.ops.copiarWhatsapp(o.id), 'Texto copiado.')}>
+          WhatsApp
+        </button>
+        <button className="btn chico" onClick={() => hacer(() => window.api.ops.copiarImagen(o.id), 'Imagen copiada: pegala con Ctrl+V.')}>
+          Imagen
+        </button>
+      </div>
+      {aviso && <div className="m">{aviso}</div>}
+    </div>
   )
 }

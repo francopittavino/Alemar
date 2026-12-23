@@ -32,6 +32,8 @@ export function App(): React.JSX.Element {
   // Editor abierto desde una lista (editar o pasar a venta) y detalle a mostrar.
   const [editando, setEditando] = useState<{ tipo: DatosOperacion['tipo']; datos: DatosOperacion | null; clave: number } | null>(null)
   const [abierta, setAbierta] = useState<number | null>(null)
+  // Detalle abierto desde la tarjeta del asistente: se muestra sobre cualquier sección.
+  const [desdeAsistente, setDesdeAsistente] = useState(false)
 
   useEffect(() => {
     window.api.info().then(setInfo)
@@ -105,17 +107,28 @@ export function App(): React.JSX.Element {
         <div className="pie">{info ? `v${info.version} · ${info.productos} productos` : 'Cargando…'}</div>
       </nav>
       <main>{contenido}</main>
-      {seccion === 'inicio' && abierta != null && (
+      {(seccion === 'inicio' || desdeAsistente) && abierta != null && (
         <DetalleOperacion
           id={abierta}
-          onCerrar={() => setAbierta(null)}
+          onCerrar={() => {
+            setAbierta(null)
+            setDesdeAsistente(false)
+          }}
           onCambio={() => undefined}
           onAbrir={setAbierta}
           onEditar={(id, t) => editar(id, t)}
           onPasarAVenta={(id) => editar(id, 'presupuesto', true)}
         />
       )}
-      {asistente && <Asistente onCerrar={() => setAsistente(false)} />}
+      {asistente && (
+        <Asistente
+          onCerrar={() => setAsistente(false)}
+          onAbrir={(id) => {
+            setDesdeAsistente(true)
+            setAbierta(id)
+          }}
+        />
+      )}
     </div>
   )
 }

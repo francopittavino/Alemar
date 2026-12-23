@@ -9,6 +9,7 @@ const MAX_VUELTAS = 25
 export type EventoAsistente =
   | { tipo: 'texto'; delta: string }
   | { tipo: 'herramienta'; nombre: string; estado: 'inicio' | 'ok' | 'error' | 'cancelado'; detalle?: string }
+  | { tipo: 'operacion'; id: number } // se muestra como tarjeta en la charla
   | { tipo: 'fin' }
   | { tipo: 'error'; mensaje: string }
 
@@ -43,7 +44,7 @@ Cómo trabajar:
 - Si algo no está en el catálogo, decilo. Agregalo como ítem escrito a mano solo si el usuario te dio el precio.
 - Si un pedido es ambiguo y elegir mal cambia el resultado (por ejemplo, el año del vehículo define qué producto va), preguntá antes; si no, decidí con criterio y aclaralo en la respuesta.
 - Precios: "contado" es efectivo o transferencia; "lista" es hasta 6 cuotas fijas con tarjeta. Todos con IVA incluido.
-- Respondé en español rioplatense, en texto plano y lo más corto posible: 1 a 3 líneas, sin saludos, sin repetir el pedido y sin explicar los pasos que hiciste. Si armaste algo, decí solo qué quedó (ej: "Presupuesto N° 12 para Juan Pérez: Tapa Kraken $2.220.000 contado.") Usá lista solo si hay varios productos, una línea cada uno. Mostrá los precios como $1.234.567.
+- Respondé en español rioplatense, en texto plano y lo más corto posible: 1 a 3 líneas, sin saludos, sin repetir el pedido y sin explicar los pasos que hiciste. Cuando creás un presupuesto, el usuario lo ve como tarjeta en la charla (productos, precios y botones): no repitas los ítems ni los precios, decí solo una línea, por ejemplo "Listo, presupuesto N° 12." y algo que convenga aclarar. En otras respuestas usá lista solo si hay varios productos, una línea cada uno. Mostrá los precios como $1.234.567.
 
 Reglas del negocio:
 ${asistente.reglas}`
@@ -132,6 +133,8 @@ export class Asistente {
             estado: !r.ok ? 'error' : cancelado ? 'cancelado' : 'ok',
             detalle: r.ok ? undefined : r.error
           })
+          const creada = r.ok && b.name === 'crear_presupuesto' ? (r.resultado as { id?: number })?.id : undefined
+          if (creada) emitir({ tipo: 'operacion', id: creada })
           resultados[i] = r.ok
             ? { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(r.resultado) }
             : { type: 'tool_result', tool_use_id: b.id, content: r.error, is_error: true }
