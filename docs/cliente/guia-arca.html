@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<title>Guía ARCA · Alemar Accesorios</title>
+<style>
+@font-face{font-family:Archivo;font-weight:400;src:url(../../node_modules/@fontsource/archivo/files/archivo-latin-400-normal.woff2)}
+@font-face{font-family:Archivo;font-weight:600;src:url(../../node_modules/@fontsource/archivo/files/archivo-latin-600-normal.woff2)}
+@font-face{font-family:Archivo;font-weight:700;src:url(../../node_modules/@fontsource/archivo/files/archivo-latin-700-normal.woff2)}
+@font-face{font-family:Archivo;font-weight:800;src:url(../../node_modules/@fontsource/archivo/files/archivo-latin-800-normal.woff2)}
+@font-face{font-family:Archivo;font-weight:800;font-style:italic;src:url(../../node_modules/@fontsource/archivo/files/archivo-latin-800-italic.woff2)}
+@page{size:A4;margin:0}
+:root{--or:#f36b10;--ink:#17120f;--mut:#655a53;--soft:#fff3ea;--line:#eadfd7}
+*{box-sizing:border-box}
+html,body{margin:0;font:10.5pt/1.5 Archivo,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hoja{width:210mm;height:297mm;padding:16mm 18mm 18mm;position:relative;page-break-after:always;overflow:hidden}
+.hoja:last-child{page-break-after:auto}
+h1,h2,.it{font-weight:800;font-style:italic;letter-spacing:-.01em}
+/* Portada */
+.portada{padding:0;display:flex;flex-direction:column}
+.portada .arriba{background:#fff;padding:22mm 18mm 10mm;text-align:center}
+.portada .arriba img{width:95mm}
+.portada .franja{background:var(--or);padding:16mm 18mm 18mm;flex:1;position:relative}
+.portada .franja::after{content:"";position:absolute;right:-30mm;bottom:-30mm;width:120mm;height:120mm;border-radius:50%;border:14mm solid #ffffff22}
+.portada h1{font-size:40pt;line-height:1;margin:0 0 6mm}
+.portada .sub{font-size:15pt;font-weight:600;max-width:140mm;margin:0 0 12mm}
+.portada .caja{background:var(--ink);color:#fff;border-radius:5mm;padding:7mm 8mm;max-width:150mm;position:relative;z-index:1}
+.portada .caja b{color:var(--or)}
+.portada .caja p{margin:0 0 2mm}
+.portada .caja p:last-child{margin:0}
+.pie{position:absolute;left:18mm;right:18mm;bottom:8mm;font-size:8pt;color:var(--mut);display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:2.5mm}
+.portada .pie{color:var(--ink);border-color:#17120f44}
+/* Encabezado de hojas internas */
+.cab{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--or);padding-bottom:4mm;margin-bottom:8mm}
+.cab img{height:18mm}
+.cab span{font-size:9pt;color:var(--mut);font-weight:600}
+h2{font-size:20pt;margin:0 0 4mm}
+p{margin:0 0 3mm}
+/* Pasos */
+.paso{display:grid;grid-template-columns:14mm 1fr;gap:5mm;margin-bottom:7mm;break-inside:avoid}
+.num{width:14mm;height:14mm;border-radius:50%;background:var(--or);display:flex;align-items:center;justify-content:center;font-weight:800;font-style:italic;font-size:17pt}
+.paso h3{font-size:13pt;margin:1.5mm 0 2mm;font-weight:800}
+.ruta{display:inline-block;background:var(--ink);color:#fff;border-radius:2mm;padding:1mm 3mm;font-size:9pt;font-weight:600;margin:0 0 2.5mm}
+.ruta i{color:var(--or);font-style:normal;padding:0 1.2mm}
+ol,ul{margin:0 0 2mm;padding-left:5mm}
+li{margin-bottom:1mm}
+.nota{background:var(--soft);border-left:3pt solid var(--or);border-radius:0 2mm 2mm 0;padding:2.5mm 4mm;font-size:9.5pt;margin-top:2mm}
+.alerta{background:var(--ink);color:#fff;border-radius:3mm;padding:4mm 5mm;margin:0 0 7mm;display:flex;gap:4mm;align-items:flex-start}
+.alerta b{color:var(--or)}
+.alerta .ic{font-size:16pt;line-height:1;color:var(--or)}
+/* Checklist final */
+.check{border:2px solid var(--ink);border-radius:4mm;overflow:hidden;margin-bottom:7mm}
+.check div{display:grid;grid-template-columns:8mm 1fr auto;gap:3mm;align-items:center;padding:3.2mm 5mm;border-bottom:1px solid var(--line)}
+.check div:last-child{border-bottom:0}
+.check .tit{background:var(--ink);color:#fff;font-weight:700;grid-template-columns:1fr}
+.box{width:5.5mm;height:5.5mm;border:2px solid var(--ink);border-radius:1.2mm}
+.tag{font-size:8pt;font-weight:700;padding:.8mm 2.5mm;border-radius:10mm;background:var(--soft);color:#b34600;white-space:nowrap}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+.card{background:#f6f2ef;border-radius:4mm;padding:5mm}
+.card h3{margin:0 0 2mm;font-size:11.5pt;font-weight:800}
+.card ul{font-size:9.5pt}
+code{font-family:Consolas,monospace;font-size:9pt;background:#f6f2ef;padding:.3mm 1.5mm;border-radius:1mm}
+</style>
+</head>
+<body>
+
+<!-- PORTADA -->
+<section class="hoja portada">
+  <div class="arriba"><img src="../../src/renderer/src/assets/logo-alemar.png" alt="Alemar Accesorios"></div>
+  <div class="franja">
+    <h1>Factura electrónica<br>desde el sistema</h1>
+    <p class="sub">Qué hay que hacer en ARCA para que el sistema de Alemar emita las facturas A y B solo, sin entrar a la web de ARCA en cada venta.</p>
+    <div class="caja">
+      <p><b>Tiempo:</b> unos 30 minutos, una sola vez.</p>
+      <p><b>Necesitás:</b> la clave fiscal del CUIT del negocio (nivel 3 o superior) y una PC con internet.</p>
+      <p><b>Lo hacemos juntos:</b> por videollamada, compartiendo pantalla. Vos manejás tu clave fiscal; nosotros te guiamos.</p>
+    </div>
+  </div>
+  <div class="pie"><span>Alemar Accesorios · Sistema de gestión</span><span>Guía para el cliente · Diciembre 2026</span></div>
+</section>
+
+<!-- PASOS 1 A 3 -->
+<section class="hoja">
+  <div class="cab"><img src="../../src/renderer/src/assets/logo-alemar.png" alt=""><span>Factura electrónica · Pasos en ARCA</span></div>
+
+  <div class="alerta"><span class="ic">!</span><div><b>Tu clave fiscal es solo tuya.</b> No la mandes por WhatsApp, mail ni chat, y no se la des a nadie, tampoco a nosotros. Todos los pasos los hacés vos con tu usuario.</div></div>
+
+  <h2>Antes de empezar</h2>
+  <p>Entrá a <b>arca.gob.ar</b> → <b>Ingresar con clave fiscal</b> con el CUIT del negocio. Todos los servicios que se nombran abajo aparecen en la lista de servicios habilitados, o se buscan con el buscador de arriba.</p>
+
+  <div class="paso" style="margin-top:7mm">
+    <div class="num">1</div>
+    <div>
+      <h3>Crear un punto de venta para el sistema</h3>
+      <div class="ruta">Administración de puntos de venta y domicilios <i>›</i> A/B/M de puntos de venta <i>›</i> Agregar</div>
+      <ol>
+        <li>Número: el siguiente libre (por ejemplo, <b>0005</b>).</li>
+        <li>Sistema: <b>"Factura Electrónica – Monotributo / Responsable Inscripto – Web Services"</b>.</li>
+        <li>Domicilio: el del local. Confirmar.</li>
+      </ol>
+      <div class="nota">Tiene que ser un punto de venta <b>nuevo</b>. No sirve el que usás en "Comprobantes en línea" ni el de otro sistema. <b>Anotá el número:</b> nos lo vas a pasar al final.</div>
+    </div>
+  </div>
+
+  <div class="paso">
+    <div class="num">2</div>
+    <div>
+      <h3>Subir el pedido de certificado</h3>
+      <p>Nosotros te pasamos un archivo <code>alemar.csr</code>, generado en la PC del local. Es el pedido para que ARCA reconozca al sistema.</p>
+      <div class="ruta">Administración de Certificados Digitales <i>›</i> Agregar alias</div>
+      <ol>
+        <li>Alias: <b>alemar-sistema</b>.</li>
+        <li>Seleccionar archivo: el <code>alemar.csr</code>. Tocar <b>Agregar alias</b>.</li>
+        <li>Entrar al alias y tocar <b>Descargar</b>. Se baja un archivo <code>.crt</code>: <b>mandánoslo</b>.</li>
+      </ol>
+      <div class="nota">Si no ves el servicio, adherilo primero: <b>Administrador de Relaciones de Clave Fiscal › Adherir servicio › ARCA › Servicios interactivos › Administración de Certificados Digitales</b>. Después cerrá sesión y volvé a entrar.<br>El <code>.crt</code> <b>no es secreto</b>: se puede mandar por mail o WhatsApp sin problema.</div>
+    </div>
+  </div>
+
+  <div class="pie"><span>Alemar Accesorios · Guía ARCA</span><span>2</span></div>
+</section>
+
+<!-- PASOS 4 Y 5 + CHECKLIST -->
+<section class="hoja">
+  <div class="cab"><img src="../../src/renderer/src/assets/logo-alemar.png" alt=""><span>Factura electrónica · Pasos en ARCA</span></div>
+
+  <div class="paso">
+    <div class="num">3</div>
+    <div>
+      <h3>Autorizar al sistema a facturar</h3>
+      <div class="ruta">Administrador de Relaciones de Clave Fiscal <i>›</i> Nueva relación</div>
+      <ol>
+        <li>Tocar <b>Buscar</b> → <b>ARCA</b> → <b>WebServices</b> → <b>Facturación Electrónica</b>.</li>
+        <li>En <b>Representante</b>, tocar <b>Buscar</b> y elegir el computador fiscal <b>alemar-sistema</b> (el alias del paso 2).</li>
+        <li><b>Confirmar.</b> Si querés, imprimí el formulario de constancia.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="paso">
+    <div class="num">4</div>
+    <div>
+      <h3>Habilitar el ambiente de pruebas</h3>
+      <p>Antes de facturar de verdad, probamos el sistema en el ambiente de prueba de ARCA (<b>homologación</b>). Las facturas que se hacen ahí no tienen validez ni se informan.</p>
+      <div class="ruta">Administrador de Relaciones de Clave Fiscal <i>›</i> Adherir servicio <i>›</i> ARCA <i>›</i> Servicios interactivos <i>›</i> WSASS – Autogestión Certificados Homologación</div>
+      <ol>
+        <li>Cerrar sesión, volver a entrar y abrir <b>WSASS</b>.</li>
+        <li><b>Nuevo certificado:</b> nombre <b>alemar-pruebas</b>, pegar el texto del mismo <code>alemar.csr</code> y tocar <b>Crear DN y obtener certificado</b>. Copiar el resultado y mandánoslo.</li>
+        <li><b>Crear autorización a servicio:</b> elegir <b>alemar-pruebas</b> y el servicio <b>wsfe – Facturación Electrónica</b>. Tocar <b>Crear autorización</b>.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="paso">
+    <div class="num">5</div>
+    <div>
+      <h3>Pasarnos los datos para la factura</h3>
+      <p>Van impresos en cada comprobante:</p>
+      <ul>
+        <li>Razón social y nombre de fantasía.</li>
+        <li>Domicilio comercial.</li>
+        <li>Número de Ingresos Brutos (ATER, Entre Ríos) o de Convenio Multilateral.</li>
+        <li>Fecha de inicio de actividades.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="pie"><span>Alemar Accesorios · Guía ARCA</span><span>3</span></div>
+</section>
+
+<section class="hoja">
+  <div class="cab"><img src="../../src/renderer/src/assets/logo-alemar.png" alt=""><span>Factura electrónica · Pasos en ARCA</span></div>
+
+  <h2>Lo que nos tenés que mandar</h2>
+  <div class="check">
+    <div class="tit">Al terminar, tildá y mandanos esto</div>
+    <div><span class="box"></span><span>Número del punto de venta nuevo (paso 1)</span><span class="tag">Número</span></div>
+    <div><span class="box"></span><span>Certificado de producción <code>.crt</code> (paso 2)</span><span class="tag">Archivo</span></div>
+    <div><span class="box"></span><span>Relación "Facturación Electrónica" creada (paso 3)</span><span class="tag">Confirmación</span></div>
+    <div><span class="box"></span><span>Certificado de pruebas de WSASS (paso 4)</span><span class="tag">Texto o archivo</span></div>
+    <div><span class="box"></span><span>Datos para la factura (paso 5)</span><span class="tag">Datos</span></div>
+  </div>
+
+  <div class="dos">
+    <div class="card">
+      <h3>Qué hacemos nosotros</h3>
+      <ul>
+        <li>Generar el pedido <code>alemar.csr</code> en la PC del local.</li>
+        <li>Instalar los certificados en el sistema.</li>
+        <li>Probar facturas A, B y notas de crédito en homologación.</li>
+        <li>Pasar a producción cuando todo esté OK.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Qué va a hacer el sistema</h3>
+      <ul>
+        <li>Elegir Factura A o B según el cliente.</li>
+        <li>Pedir el CAE a ARCA al confirmar la venta.</li>
+        <li>Armar el PDF con el código QR obligatorio.</li>
+        <li>Hacer notas de crédito por devoluciones.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="pie"><span>Alemar Accesorios · Guía ARCA</span><span>4</span></div>
+</section>
+</body>
+</html>
