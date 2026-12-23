@@ -210,7 +210,7 @@ function TarjetaOperacion({ id, onAbrir }: { id: number; onAbrir: (id: number) =
   if (error) return <div className="burbuja error">{error}</div>
   return (
     <button className="tarjeta-op" onClick={() => onAbrir(id)} disabled={!o}>
-      <b>Abrir {o?.tipo === 'venta' ? 'venta' : 'presupuesto'}{o ? ` N° ${o.numero}` : ''}</b>
+      <b>Abrir {o?.tipo ?? 'operación'}{o ? ` N° ${o.numero}` : ''}</b>
       {o && <span className="m">{[o.nombre, o.vehiculo].filter(Boolean).join(' · ')}</span>}
     </button>
   )

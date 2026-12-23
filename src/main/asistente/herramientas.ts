@@ -5,6 +5,23 @@ import { leerConfig, precioContado, precioLista, stockActual, valorCuota, type C
 import { crearPresupuesto, resolverItems } from '../negocio/presupuestos'
 import { aplicarAumento, planAumento, type OpcionesAumento } from '../negocio/listas'
 import { coincide, norm } from '../negocio/texto'
+import {
+  anularOperacion,
+  buscarProveedores,
+  calcularTotales,
+  cambiarEstadoPresupuesto,
+  datosParaEditar,
+  guardarOperacion,
+  listarOperaciones,
+  mediosPago,
+  obtenerOperacion,
+  resumenInicio,
+  saldoCliente,
+  type DatosOperacion,
+  type ItemOperacion,
+  type PagoOperacion
+} from '../negocio/operaciones'
+import { crearProveedor, guardarProducto, obtenerProducto } from '../negocio/productos'
 
 /** Pide al usuario que confirme una acción que modifica datos. Devuelve true si la aprueba. */
 export type Confirmar = (accion: { titulo: string; detalle: string[] }) => Promise<boolean>
@@ -22,6 +39,41 @@ const def = <S extends z.ZodType>(h: Herramienta<S>): Herramienta<S> => h
 
 const pesos = (n: number | null | undefined): string =>
   n == null ? '—' : '$' + Math.round(n).toLocaleString('es-AR')
+
+const hoy = (): string => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const FECHA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('YYYY-MM-DD, por defecto hoy')
+const ITEM = z.object({
+  producto_id: z.number().int().optional(),
+  descripcion: z.string().optional(),
+  cantidad: z.number().positive(),
+  precio_contado: z.number().positive().optional().describe('Solo si el usuario indicó un precio distinto o el ítem no está en el catálogo')
+})
+
+function buscarId(db: DatabaseSync, tabla: 'categorias' | 'proveedores', nombre: string): number {
+  const filas = db.prepare(`SELECT id, nombre FROM ${tabla}`).all() as { id: number; nombre: string }[]
+  const f = filas.find((x) => norm(x.nombre) === norm(nombre)) ?? filas.find((x) => coincide(x.nombre, nombre))
+  if (!f) throw new Error(`No encontré ${tabla === 'categorias' ? 'la categoría' : 'el proveedor'} "${nombre}". Hay: ${filas.map((x) => x.nombre).join(', ')}`)
+  return f.id
+}
+
+/** Ítems de venta con el precio contado del catálogo (o el indicado). */
+function itemsDe(db: DatabaseSync, items: z.infer<typeof ITEM>[]): ItemOperacion[] {
+  return resolverItems(db, items).map((i) => ({ producto_id: i.producto_id, codigo: i.codigo, descripcion: i.descripcion, cantidad: i.cantidad, precio_contado: i.contado }))
+}
+
+/** Pagos por nombre de medio. Un único pago sin importe cubre el total. */
+function pagosDe(db: DatabaseSync, pagos: { medio: string; importe?: number }[], total: number): PagoOperacion[] {
+  const medios = mediosPago(db)
+  return pagos.map((p) => {
+    const m = medios.find((x) => norm(x.nombre) === norm(p.medio)) ?? medios.find((x) => coincide(x.nombre, p.medio))
+    if (!m) throw new Error(`No hay un medio de pago "${p.medio}". Hay: ${medios.map((x) => x.nombre).join(', ')}`)
+    if (p.importe == null && pagos.length > 1) throw new Error('Con varios pagos, indicá el importe de cada uno.')
+    return { medio_id: m.id, importe: p.importe ?? total }
+  })
+}
 
 const HERRAMIENTAS = [
   def({
@@ -90,18 +142,10 @@ const HERRAMIENTAS = [
     ejecutar(db, { cliente_id }) {
       const c = db.prepare('SELECT * FROM clientes WHERE id = ?').get(cliente_id)
       if (!c) throw new Error(`No existe el cliente ${cliente_id}`)
-      const saldo = db
-        .prepare(
-          `SELECT COALESCE(SUM(CASE o.tipo
-              WHEN 'venta' THEN o.total - COALESCE((SELECT SUM(importe) FROM operacion_pagos WHERE operacion_id = o.id), 0)
-              WHEN 'cobro' THEN -o.total WHEN 'ajuste_cliente' THEN o.total ELSE 0 END), 0) AS s
-           FROM operaciones o WHERE o.cliente_id = ? AND o.anulada = 0`
-        )
-        .get(cliente_id) as { s: number }
       return {
         cliente: c,
         vehiculos: db.prepare('SELECT * FROM vehiculos WHERE cliente_id = ?').all(cliente_id),
-        saldo_cuenta_corriente: (c as { saldo_inicial: number }).saldo_inicial + saldo.s,
+        saldo_cuenta_corriente: saldoCliente(db, cliente_id),
         ultimas_operaciones: db
           .prepare(
             `SELECT id, tipo, numero, fecha, titulo, total, estado, anulada FROM operaciones
@@ -233,39 +277,258 @@ const HERRAMIENTAS = [
   }),
 
   def({
-    nombre: 'listar_presupuestos',
-    descripcion: 'Lista presupuestos, del más nuevo al más viejo, filtrando por estado y/o texto (cliente, vehículo, título).',
+    nombre: 'editar_cliente',
+    descripcion: 'Cambia datos de un cliente existente. Mandá solo los campos que cambian.',
     esquema: z.object({
-      estado: z.enum(['abierto', 'vendido', 'perdido']).optional(),
-      texto: z.string().optional(),
+      cliente_id: z.number().int(),
+      nombre: z.string().min(1).optional(),
+      telefono: z.string().optional(),
+      email: z.string().optional(),
+      tipo_doc: z.enum(['CUIT', 'CUIL', 'DNI']).optional(),
+      documento: z.string().optional(),
+      condicion_iva: z.enum(['RI', 'MT', 'EX', 'CF']).optional(),
+      domicilio: z.string().optional(),
+      localidad: z.string().optional(),
+      nota: z.string().optional()
+    }),
+    escribe: true,
+    ejecutar(db, { cliente_id, ...campos }) {
+      if (!db.prepare('SELECT 1 FROM clientes WHERE id = ?').get(cliente_id)) throw new Error(`No existe el cliente ${cliente_id}`)
+      const pares = Object.entries(campos).filter(([, v]) => v !== undefined)
+      if (!pares.length) return { cambios: 0 }
+      db.prepare(`UPDATE clientes SET ${pares.map(([k]) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...pares.map(([, v]) => (v as string).trim() || null), cliente_id)
+      return { cliente_id, cambios: pares.length }
+    }
+  }),
+
+  def({
+    nombre: 'guardar_producto',
+    descripcion:
+      'Da de alta un producto nuevo (sin producto_id) o cambia uno existente (con producto_id: mandá solo los campos que cambian). ' +
+      'Antes de crear, buscalo con buscar_productos para no duplicarlo. ' +
+      'El precio contado sale de costo + IVA + margen; si el negocio fija el precio a mano, usá precio_fijo (contado, con IVA). ' +
+      'La categoría tiene que existir; el proveedor se crea si no existe.',
+    esquema: z.object({
+      producto_id: z.number().int().optional(),
+      nombre: z.string().min(1).optional(),
+      codigo: z.string().optional(),
+      categoria: z.string().optional().describe('Nombre de la categoría, ej: "Tapas rígidas"'),
+      marca: z.string().optional(),
+      proveedor: z.string().optional(),
+      costo: z.number().positive().nullable().optional().describe('Costo sin IVA'),
+      iva: z.number().optional().describe('% de IVA, por defecto 21'),
+      margen: z.number().nullable().optional().describe('% de ganancia propio; null = el de la categoría'),
+      precio_fijo: z.number().positive().nullable().optional().describe('Precio contado fijo con IVA; null = calculado'),
+      stock: z.number().min(0).optional().describe('Solo al crear: stock con el que arranca'),
+      stock_minimo: z.number().min(0).nullable().optional(),
+      habilitado: z.boolean().optional()
+    }),
+    escribe: true,
+    ejecutar(db, p) {
+      const categoriaId = p.categoria === undefined ? undefined : buscarId(db, 'categorias', p.categoria)
+      let proveedorId: number | null | undefined
+      if (p.proveedor !== undefined) {
+        const pr = buscarProveedores(db, p.proveedor, 5).find((x) => norm(x.nombre) === norm(p.proveedor!))
+        proveedorId = pr?.id ?? crearProveedor(db, p.proveedor.trim())
+      }
+      const base = p.producto_id
+        ? obtenerProducto(db, p.producto_id)
+        : { codigo: null, nombre: '', categoria_id: null, marca: null, proveedor_id: null, costo: null, iva: 21, margen: null, precio_fijo: null, stock_minimo: null, activo: true }
+      if (!p.producto_id && !p.nombre) throw new Error('Para crear un producto hace falta el nombre.')
+      const id = guardarProducto(db, {
+        id: p.producto_id,
+        codigo: p.codigo ?? base.codigo,
+        nombre: p.nombre ?? base.nombre,
+        categoria_id: categoriaId ?? base.categoria_id,
+        marca: p.marca ?? base.marca,
+        proveedor_id: proveedorId ?? base.proveedor_id,
+        costo: p.costo === undefined ? base.costo : p.costo,
+        iva: p.iva ?? base.iva,
+        margen: p.margen === undefined ? base.margen : p.margen,
+        precio_fijo: p.precio_fijo === undefined ? base.precio_fijo : p.precio_fijo,
+        stock_minimo: p.stock_minimo === undefined ? base.stock_minimo : p.stock_minimo,
+        activo: p.habilitado ?? base.activo
+      })
+      if (!p.producto_id && p.stock != null) db.prepare('UPDATE productos SET stock_inicial = ? WHERE id = ?').run(p.stock, id)
+      const cfg = leerConfig<ConfigPrecios>(db, 'precios')
+      const contado = precioContado(db, cfg, id)
+      return { producto_id: id, creado: !p.producto_id, contado, lista: contado == null ? null : precioLista(cfg, contado), stock: stockActual(db, id) ?? 'sin contar' }
+    }
+  }),
+
+  def({
+    nombre: 'crear_venta',
+    descripcion:
+      'Registra una venta (descuenta stock y cobra). Dos formas: con desde_presupuesto_id pasa ese presupuesto a venta con los precios de hoy ' +
+      '(si eran opciones, mandá items con lo que eligió el cliente); o con items, igual que en crear_presupuesto. ' +
+      'modo_precio: "contado" (efectivo/transferencia) o "lista" (tarjeta en cuotas). ' +
+      'pagos: medio por nombre (ej: "Efectivo", "Transferencia", "Mercado Pago 6 cuotas"); si hay un solo pago sin importe, cubre el total. ' +
+      'Sin cliente cargado tiene que quedar pagada justa; con cliente cargado lo que falte queda en su cuenta corriente (pagos vacío = todo a cuenta). ' +
+      'Si el usuario no dijo cómo paga, preguntá antes.',
+    esquema: z.object({
+      desde_presupuesto_id: z.number().int().optional(),
+      cliente_id: z.number().int().optional(),
+      nombre_cliente: z.string().optional(),
+      vehiculo: z.string().optional(),
+      modo_precio: z.enum(['contado', 'lista']),
+      descuento: z.number().min(0).max(100).optional(),
+      nota: z.string().optional(),
+      items: z.array(ITEM).optional(),
+      pagos: z.array(z.object({ medio: z.string(), importe: z.number().positive().optional() })),
+      fecha: FECHA.optional()
+    }),
+    escribe: true,
+    ejecutar(db, v) {
+      let d: DatosOperacion
+      if (v.desde_presupuesto_id) {
+        const pr = db.prepare("SELECT tipo FROM operaciones WHERE id = ?").get(v.desde_presupuesto_id) as { tipo: string } | undefined
+        if (pr?.tipo !== 'presupuesto') throw new Error(`No existe el presupuesto ${v.desde_presupuesto_id}`)
+        d = datosParaEditar(db, v.desde_presupuesto_id, true)
+        if (v.items?.length) d.items = itemsDe(db, v.items)
+        if (v.cliente_id !== undefined) d.cliente_id = v.cliente_id
+      } else {
+        if (!v.items?.length) throw new Error('Faltan los productos de la venta.')
+        d = {
+          tipo: 'venta', fecha: hoy(), cliente_id: v.cliente_id ?? null, nombre: v.nombre_cliente ?? null, vehiculo: v.vehiculo ?? null,
+          titulo: null, modo_precio: v.modo_precio, descuento: 0, son_opciones: false, nota: null, items: itemsDe(db, v.items), pagos: []
+        }
+      }
+      d.modo_precio = v.modo_precio
+      d.son_opciones = false
+      if (v.descuento !== undefined) d.descuento = v.descuento
+      if (v.nota) d.nota = v.nota
+      if (v.vehiculo) d.vehiculo = v.vehiculo
+      if (v.fecha) d.fecha = v.fecha
+      const total = calcularTotales(db, d).total
+      d.pagos = pagosDe(db, v.pagos, total)
+      const r = guardarOperacion(db, d)
+      const o = obtenerOperacion(db, r.id)
+      return { id: r.id, numero: r.numero, total: o.totales.total, pagado: o.pagado, saldo: o.saldo }
+    }
+  }),
+
+  def({
+    nombre: 'crear_compra',
+    descripcion:
+      'Registra una compra a un proveedor (suma stock y, por defecto, actualiza el costo de los productos). ' +
+      'costo = costo unitario SIN IVA. con_iva=true (factura A) suma el IVA al total. ' +
+      'pagos: lo que se le pagó en el momento (medio por nombre); lo que falta queda en la cuenta del proveedor. Los combos no se compran.',
+    esquema: z.object({
+      proveedor: z.string().describe('Nombre del proveedor (se crea si no existe)'),
+      comprobante: z.string().optional().describe('N° de factura o remito'),
+      con_iva: z.boolean().optional().describe('Por defecto true'),
+      actualizar_costos: z.boolean().optional().describe('Por defecto true'),
+      items: z
+        .array(z.object({ producto_id: z.number().int().optional(), descripcion: z.string().optional(), cantidad: z.number().positive(), costo: z.number().positive() }))
+        .min(1),
+      pagos: z.array(z.object({ medio: z.string(), importe: z.number().positive().optional() })).optional(),
+      nota: z.string().optional(),
+      fecha: FECHA.optional()
+    }),
+    escribe: true,
+    ejecutar(db, c) {
+      const pr = buscarProveedores(db, c.proveedor, 5).find((x) => norm(x.nombre) === norm(c.proveedor)) ?? buscarProveedores(db, c.proveedor, 1)[0]
+      const proveedorId = pr?.id ?? crearProveedor(db, c.proveedor.trim())
+      const prod = db.prepare('SELECT codigo, nombre FROM productos WHERE id = ?')
+      const items: ItemOperacion[] = c.items.map((it, i) => {
+        if (it.producto_id) {
+          const p = prod.get(it.producto_id) as { codigo: string | null; nombre: string } | undefined
+          if (!p) throw new Error(`Ítem ${i + 1}: no existe el producto ${it.producto_id}`)
+          return { producto_id: it.producto_id, codigo: p.codigo, descripcion: p.nombre, cantidad: it.cantidad, precio_contado: it.costo }
+        }
+        if (!it.descripcion?.trim()) throw new Error(`Ítem ${i + 1}: falta el producto o la descripción`)
+        return { producto_id: null, descripcion: it.descripcion.trim(), cantidad: it.cantidad, precio_contado: it.costo }
+      })
+      const d: DatosOperacion = {
+        tipo: 'compra', fecha: c.fecha ?? hoy(), cliente_id: null, nombre: null, vehiculo: null, titulo: null, modo_precio: 'contado',
+        descuento: 0, son_opciones: false, nota: c.nota ?? null, items, pagos: [], proveedor_id: proveedorId,
+        comprobante: c.comprobante ?? null, con_iva: c.con_iva ?? true, actualizar_costos: c.actualizar_costos ?? true
+      }
+      const total = calcularTotales(db, d).total
+      d.pagos = pagosDe(db, c.pagos ?? [], total)
+      const r = guardarOperacion(db, d)
+      const o = obtenerOperacion(db, r.id)
+      return { id: r.id, numero: r.numero, proveedor: o.nombre, total: o.totales.total, pagado: o.pagado, queda_debiendo: o.saldo }
+    }
+  }),
+
+  def({
+    nombre: 'listar_operaciones',
+    descripcion:
+      'Lista ventas, presupuestos o compras, de la más nueva a la más vieja. ' +
+      'estado: presupuestos abierto/vendido/perdido; ventas y compras con_saldo; anuladas para ver las anuladas. mes: YYYY-MM.',
+    esquema: z.object({
+      tipo: z.enum(['venta', 'presupuesto', 'compra']),
+      estado: z.enum(['abierto', 'vendido', 'perdido', 'con_saldo', 'anuladas']).optional(),
+      texto: z.string().optional().describe('Cliente, proveedor, vehículo, producto'),
+      mes: z.string().regex(/^\d{4}-\d{2}$/).optional(),
       limite: z.number().int().min(1).max(50).optional()
     }),
     escribe: false,
-    ejecutar(db, { estado, texto, limite }) {
-      const filas = db
-        .prepare(
-          `SELECT id, numero, fecha, nombre, vehiculo, titulo, total, son_opciones, estado FROM operaciones
-           WHERE tipo = 'presupuesto' AND anulada = 0 AND (? IS NULL OR estado = ?) ORDER BY fecha DESC, id DESC`
-        )
-        .all(estado ?? null, estado ?? null) as { nombre: string; vehiculo: string; titulo: string }[]
-      return filas.filter((o) => !texto || coincide([o.nombre, o.vehiculo, o.titulo].join(' '), texto)).slice(0, limite ?? 20)
+    ejecutar(db, f) {
+      return listarOperaciones(db, { tipo: f.tipo, texto: f.texto ?? '', mes: f.mes ?? null, estado: f.estado ?? '' })
+        .slice(0, f.limite ?? 20)
+        .map((o) => ({ id: o.id, numero: o.numero, fecha: o.fecha, nombre: o.nombre, vehiculo: o.vehiculo, resumen: o.resumen, total: o.total, saldo: o.saldo, estado: o.anulada ? 'anulada' : o.estado }))
     }
   }),
 
   def({
     nombre: 'ver_operacion',
-    descripcion: 'Detalle de una venta, presupuesto o compra: ítems, pagos y comprobante fiscal si tiene.',
+    descripcion: 'Detalle de una venta, presupuesto o compra: ítems con precios, pagos, saldo y estado.',
     esquema: z.object({ operacion_id: z.number().int() }),
     escribe: false,
     ejecutar(db, { operacion_id }) {
-      const o = db.prepare('SELECT * FROM operaciones WHERE id = ?').get(operacion_id)
-      if (!o) throw new Error(`No existe la operación ${operacion_id}`)
+      const o = obtenerOperacion(db, operacion_id)
+      const { totales, ...resto } = o
       return {
-        operacion: o,
-        items: db.prepare('SELECT * FROM operacion_items WHERE operacion_id = ?').all(operacion_id),
-        pagos: db.prepare('SELECT * FROM operacion_pagos WHERE operacion_id = ?').all(operacion_id),
+        ...resto,
+        items: totales.items.map((i) => ({ producto_id: i.producto_id, descripcion: i.descripcion, cantidad: i.cantidad, contado: i.contado_total, lista: i.lista_total, cuota: i.cuota })),
         comprobantes: db.prepare('SELECT tipo_cbte, punto_venta, numero, cae, estado FROM comprobantes WHERE operacion_id = ?').all(operacion_id)
       }
+    }
+  }),
+
+  def({
+    nombre: 'cambiar_estado_presupuesto',
+    descripcion: 'Marca un presupuesto como perdido o lo reabre. (Para venderlo usá crear_venta con desde_presupuesto_id.)',
+    esquema: z.object({ presupuesto_id: z.number().int(), estado: z.enum(['abierto', 'perdido']) }),
+    escribe: true,
+    ejecutar(db, { presupuesto_id, estado }) {
+      const o = obtenerOperacion(db, presupuesto_id)
+      if (o.tipo !== 'presupuesto') throw new Error('Eso no es un presupuesto.')
+      cambiarEstadoPresupuesto(db, presupuesto_id, estado)
+      return { ok: true }
+    }
+  }),
+
+  def({
+    nombre: 'anular_operacion',
+    descripcion: 'Anula (o recupera, con anular=false) una venta, presupuesto o compra. Anular una venta devuelve el stock y reabre su presupuesto. Solo si el usuario lo pidió.',
+    esquema: z.object({ operacion_id: z.number().int(), anular: z.boolean() }),
+    escribe: true,
+    ejecutar(db, { operacion_id, anular }) {
+      anularOperacion(db, operacion_id, anular)
+      return { ok: true }
+    }
+  }),
+
+  def({
+    nombre: 'buscar_proveedores',
+    descripcion: 'Busca proveedores por nombre. Devuelve cuánto se les debe.',
+    esquema: z.object({ texto: z.string() }),
+    escribe: false,
+    ejecutar(db, { texto }) {
+      return buscarProveedores(db, texto, 15)
+    }
+  }),
+
+  def({
+    nombre: 'estado_del_negocio',
+    descripcion: 'Resumen de hoy y del mes: ventas, lo que deben los clientes, lo que se debe a proveedores, efectivo en caja, presupuestos abiertos y productos para pedir.',
+    esquema: z.object({}),
+    escribe: false,
+    ejecutar(db) {
+      return resumenInicio(db)
     }
   }),
 
@@ -284,18 +547,11 @@ const HERRAMIENTAS = [
     }),
     escribe: true,
     async ejecutar(db, a, confirmar) {
-      const buscarId = (tabla: 'categorias' | 'proveedores', nombre?: string): number | null => {
-        if (!nombre) return null
-        const filas = db.prepare(`SELECT id, nombre FROM ${tabla}`).all() as { id: number; nombre: string }[]
-        const f = filas.find((x) => norm(x.nombre) === norm(nombre)) ?? filas.find((x) => coincide(x.nombre, nombre))
-        if (!f) throw new Error(`No encontré ${tabla === 'categorias' ? 'la categoría' : 'el proveedor'} "${nombre}". Hay: ${filas.map((x) => x.nombre).join(', ')}`)
-        return f.id
-      }
       const op: OpcionesAumento = {
         porcentaje: a.porcentaje,
-        categoriaId: buscarId('categorias', a.categoria),
+        categoriaId: a.categoria ? buscarId(db, 'categorias', a.categoria) : null,
         marca: a.marca ?? null,
-        proveedorId: buscarId('proveedores', a.proveedor),
+        proveedorId: a.proveedor ? buscarId(db, 'proveedores', a.proveedor) : null,
         aplicarA: a.aplicar_a ?? 'ambos'
       }
       const plan = planAumento(db, op)
